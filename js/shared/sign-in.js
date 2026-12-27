@@ -19,7 +19,8 @@ Creadix.signIn = (function () {
     node = h("section", { class: "entry", "aria-label": "Sign in" }, h("div", { class: "entry__box entry__box--narrow" },
       h("img", { class: "entry__logo", src: logos.light.full, alt: `${brand} ${product}` }),
       h("h1", { tabindex: "-1" }, "Sign in to Command Center"),
-      h("p", { class: "entry__text" }, "Use the Google account your Founder invited."), button, note));
+      h("p", { class: "entry__text" }, "Use the Google account your Founder invited."), button, note,
+      h("p", { class: "entry__text" }, h("a", { href: "privacy.html" }, "Privacy"))));
     parts().forEach((part) => { part.inert = true; });
     document.body.append(node);
     node.querySelector("h1").focus();

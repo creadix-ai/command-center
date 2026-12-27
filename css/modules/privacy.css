@@ -1,0 +1,12 @@
+/* Public privacy page */
+.privacy { min-height: 100vh; background: var(--canvas); color: var(--ink); font-family: var(--font); }
+.privacy main { max-width: 42rem; margin: 0 auto; padding: var(--s7) var(--s5); }
+.privacy__logo { width: 108px; height: auto; margin-bottom: var(--s5); }
+.privacy h1 { color: var(--brand-primary); font-family: var(--font-heading); font-size: var(--text-2xl); }
+.privacy h2 { margin-top: var(--s6); font-family: var(--font-heading); font-size: var(--text-lg); }
+.privacy p, .privacy ul { margin-top: var(--s3); line-height: 1.6; }
+.privacy ul { padding-left: 1.25rem; list-style: disc; }
+.privacy li + li { margin-top: var(--s1); }
+.privacy a { color: var(--brand-primary); text-decoration: underline; }
+.privacy__date { color: var(--ink-muted); font-size: var(--text-sm); }
+.privacy__back { padding-top: var(--s5); }

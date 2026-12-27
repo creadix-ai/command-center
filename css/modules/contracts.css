@@ -1,0 +1,5 @@
+.contracts-metrics { margin-bottom: var(--s5); }
+/* Narrow tables also leave out the status. It stays in the filter and on the client's page */
+@container table (min-width: 561px) and (max-width: 860px) {
+  .contracts-table .table :is(th, td):nth-child(7) { display: none; }
+}

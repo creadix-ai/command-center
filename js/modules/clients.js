@@ -299,5 +299,6 @@ Creadix.pages.clients = (function () {
 
   const page = (item, recordId, tab) => recordId ? clientPage(recordId, tab) : listPage();
   page.resetFilters = () => Object.keys(filters).forEach((key) => { filters[key] = ""; });
+  Object.assign(page, { contractForm, contractValue, contractEnd }); // also used by the Contracts page
   return page;
 })();
