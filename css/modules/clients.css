@@ -1,0 +1,8 @@
+.health p { margin-top: var(--s3); }
+.steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 var(--s5); }
+.steps__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s4); font-size: var(--text-sm); }
+.pre { white-space: pre-line; }
+.break { overflow-wrap: anywhere; }
+@container table (min-width: 561px) {
+  .page > div > .panel.table-wrap .table :is(th, td) { padding-inline: var(--s3); }
+}

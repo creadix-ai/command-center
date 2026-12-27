@@ -1,0 +1,36 @@
+.overview { display: grid; gap: var(--s6); }
+.overview__head { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+
+/* Project status: one bar split by status, with a labelled key */
+.split { padding: var(--s4) var(--s5) var(--s3); }
+.split__bar { display: flex; gap: 2px; height: 12px; }
+.split__part { min-width: 6px; }
+.split__part:first-child { border-radius: 4px 0 0 4px; }
+.split__part:last-child { border-radius: 0 4px 4px 0; }
+.split__key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); margin-top: var(--s3); font-size: var(--text-sm); }
+.split__key li { display: flex; align-items: center; gap: var(--s2); }
+.split__key b { font-weight: 650; }
+.split__dot { width: 10px; height: 10px; border-radius: 3px; }
+.tone-neutral { background: #878780; }
+.tone-info { background: var(--info); }
+.tone-success { background: var(--success); }
+.tone-warning { background: #d08a1d; }
+.tone-danger { background: var(--danger); }
+
+.project-name { min-width: 11.5rem; }
+.project-date { white-space: nowrap; }
+
+/* Workload bars */
+.load { padding: var(--s3) var(--s5) var(--s4); }
+.load__row { display: grid; grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr) 1.5rem; gap: var(--s3); align-items: center; min-height: 34px; font-size: var(--text-sm); }
+.load__track { display: block; }
+.load__bar { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--brand-primary); }
+.load__value { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.load__foot { margin-top: var(--s2); font-size: var(--text-sm); color: var(--ink-muted); }
+
+/* Tighter columns so long monthly names stay on one line */
+@container table (min-width: 561px) {
+  .overview .table :is(th, td) { padding-inline: var(--s2); }
+  .overview .table :is(th, td):first-child { padding-left: var(--s5); }
+  .overview .table :is(th, td):last-child { padding-right: var(--s5); }
+}

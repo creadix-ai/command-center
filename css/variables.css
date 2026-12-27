@@ -1,0 +1,82 @@
+/* Design tokens: the only file that holds raw colour, type and spacing values.
+   Brand blue and red are taken from the CX logo file. Charcoal and light grey
+   are from the Creadix brand guidelines, 2026. */
+@font-face {
+  font-family: "Inter Tight";
+  src: url("../assets/fonts/inter-tight-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nothing You Could Do";
+  src: url("../assets/fonts/nothing-you-could-do-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  /* Brand */
+  --brand-primary: #153d6b;         /* logo blue: main buttons, page titles, progress */
+  --brand-primary-hover: #0e2c4f;
+  --brand-on-primary: #ffffff;
+  --brand-accent: #cc2027;          /* logo red: greeting and current page icon only, never a warning */
+  --brand-tint: #e2e9f1;            /* pale blue: selection, avatars */
+  --brand-sidebar: #3b3b35;         /* charcoal */
+
+  /* Neutrals */
+  --ink: #3b3b35;
+  --ink-muted: #62625b;
+  --line: #dededa;
+  --line-strong: #878780;           /* form field borders, 3:1 on white */
+  --neutral-tint: #e8e8e4;
+  --surface: #ffffff;
+  --canvas: #f3f3f3;
+
+  /* Sidebar */
+  --side-text: #ecece8;
+  --side-text-quiet: #bebeb6;
+  --side-line: #57574f;
+  --side-hover: #4a4a43;
+
+  /* Status: functional meaning, independent of brand */
+  --info: #1f5fae;     --info-bg: #e8f0fa;
+  --success: #1c7044;  --success-bg: #e5f3ea;
+  --warning: #8a5300;  --warning-bg: #fcf0da;
+  --danger: #a3161c;   --danger-bg: #fbe9e7;
+  --focus: #1f5fae;
+
+  /* Type */
+  --font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-heading: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-script: "Nothing You Could Do", cursive;   /* short, large text only */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.125rem;
+
+  /* Spacing: 4px steps */
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem;
+  --s5: 1.5rem;  --s6: 2rem;   --s7: 3rem;
+
+  /* Shape */
+  --r-control: 8px;
+  --r-panel: 16px;
+  --r-tab: 14px;
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.16);
+
+  /* Layout */
+  --side-full: 256px;
+  --side-rail: 76px;
+  --topbar-h: 64px;
+  --brand-h: 104px;
+  --content-max: 1360px;
+  --ease: 180ms cubic-bezier(0.2, 0, 0, 1);
+}

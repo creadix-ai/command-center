@@ -1,0 +1,13 @@
+/* Module layout preview */
+.region { height: 100%; min-height: var(--region-h, 0); padding: var(--s4) var(--s5); }
+.region h2 { font-size: var(--text-md); }
+.region p { margin-top: var(--s1); font-size: var(--text-sm); color: var(--ink-muted); max-width: 52ch; }
+.region[data-size="slim"] { --region-h: 72px; }
+.region[data-size="small"] { --region-h: 116px; }
+.region[data-size="medium"] { --region-h: 220px; }
+.region[data-size="large"] { --region-h: 340px; }
+@container page (max-width: 639px) {
+  .region { padding: var(--s4); }
+  .region[data-size="medium"], .region[data-size="large"] { --region-h: 140px; }
+}
+

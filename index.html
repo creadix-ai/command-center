@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#3b3b35">
+  <link rel="icon" type="image/png" href="assets/logo/favicon.png">
+  <title>Creadix Command Center</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/modules/overview.css">
+  <link rel="stylesheet" href="css/modules/clients.css">
+  <link rel="stylesheet" href="css/modules/projects.css">
+  <link rel="stylesheet" href="css/modules/tasks.css">
+  <link rel="stylesheet" href="css/modules/module-plan.css">
+  <link rel="stylesheet" href="css/modules/design-system.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Primary"></aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="workspace" id="workspace">
+    <header class="topbar" id="topbar"></header>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
+
+  <div class="toast-region" id="toasts" role="status" aria-live="polite"></div>
+  <noscript>Creadix Command Center needs JavaScript. Turn it on in your browser and reload.</noscript>
+
+  <script src="js/config.js"></script>
+
+  <!-- Data: content only, no markup -->
+  <script src="js/data/workspace.js"></script>
+  <script src="js/data/navigation.js"></script>
+  <script src="js/data/labels.js"></script>
+  <script src="js/data/empty.js"></script>
+  <script src="js/data/services.js"></script>
+  <script src="js/data/templates.js"></script>
+  <script src="js/data/module-plans.js"></script>
+  <script src="js/data/design-samples.js"></script>
+
+  <!-- Logic: no markup -->
+  <script src="js/utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/services/project-status.js"></script>
+  <script src="js/services/activity.js"></script>
+  <script src="js/services/permissions.js"></script>
+  <script src="js/services/notify.js"></script>
+  <script src="js/services/clients.js"></script>
+  <script src="js/services/tasks.js"></script>
+  <script src="js/services/projects.js"></script>
+  <script src="js/services/overview.js"></script>
+  <script src="js/services/notifications.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/shell.js"></script>
+
+  <!-- Reusable components -->
+  <script src="js/components/dom.js"></script>
+  <script src="js/components/icons.js"></script>
+  <script src="js/components/ui.js"></script>
+  <script src="js/components/helpers.js"></script>
+  <script src="js/components/popover.js"></script>
+  <script src="js/components/form-dialog.js"></script>
+  <script src="js/components/quick-find.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/topbar.js"></script>
+
+  <!-- Modules, then startup -->
+  <script src="js/modules/overview.js"></script>
+  <script src="js/modules/clients.js"></script>
+  <script src="js/modules/task-forms.js"></script>
+  <script src="js/modules/projects.js"></script>
+  <script src="js/modules/tasks.js"></script>
+  <script src="js/modules/module-plan.js"></script>
+  <script src="js/modules/coming-soon.js"></script>
+  <script src="js/modules/design-system.js"></script>
+  <script src="js/shared/commands.js"></script>
+  <script src="js/shared/connection.js"></script>
+  <script src="js/shared/sign-in.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+@container page (min-width: 900px) {
+  .filters--six { grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr)); }
+}
+.update { display: grid; gap: var(--s1); font-size: var(--text-sm); }
+.update p { white-space: pre-line; overflow-wrap: anywhere; }
+.update__help { color: var(--danger); }
+.milestone { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.milestone + .milestone { border-top: 1px solid var(--line); }
+
+/* Closing steps, in order */
+.stages { display: grid; gap: var(--s3); counter-reset: stage; font-size: var(--text-sm); }
+.stage { position: relative; padding-left: 40px; min-height: 28px; counter-increment: stage; }
+.stage::before { content: counter(stage); position: absolute; left: 0; top: 0; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; font-weight: 650; }
+.stage--done::before { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-on-primary); }
+.stages__actions:not(:empty) { margin-top: var(--s4); }
+@container page (min-width: 900px) { .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Timeline */
+.timeline__item { position: relative; display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--s5); padding-bottom: var(--s4); font-size: var(--text-sm); }
+.timeline__item::before { content: ""; position: absolute; left: calc(6.5rem + var(--s5) / 2 - 1px); top: 10px; bottom: -10px; width: 2px; background: var(--line); }
+.timeline__item:last-child::before { display: none; }
+.timeline__item::after { content: ""; position: absolute; left: calc(6.5rem + var(--s5) / 2 - 6px); top: 5px; width: 12px; height: 12px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
+.timeline__item.is-done::after, .timeline__item--start::after, .timeline__item--end::after { background: var(--brand-primary); border-color: var(--brand-primary); }
+.timeline__item--milestone::after { border-radius: 2px; transform: rotate(45deg); border-color: var(--brand-primary); }
+.timeline__item.is-late::after { border-color: var(--danger); background: var(--danger); }
+.timeline__item.is-late .cell-detail { color: var(--danger); }
+.timeline__item--today { font-weight: 650; }
+.timeline__item--today::after { background: var(--ink); border-color: var(--ink); }
+.timeline__date { color: var(--ink-muted); white-space: nowrap; }

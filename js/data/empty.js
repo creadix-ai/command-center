@@ -1,0 +1,19 @@
+/* Records come from the server after sign-in. None are stored in these files. */
+Creadix.data.users = [];
+Creadix.data.departments = [];
+Creadix.data.clients = [];
+Creadix.data.clientServices = [];
+Creadix.data.contracts = [];
+Creadix.data.clientHealth = [];
+Creadix.data.clientMeetings = [];
+Creadix.data.projects = [];
+Creadix.data.milestones = [];
+Creadix.data.deliverables = [];
+Creadix.data.projectUpdates = [];
+Creadix.data.tasks = [];
+Creadix.data.approvals = [];
+Creadix.data.taskChecklists = [];
+Creadix.data.taskComments = [];
+Creadix.data.taskLinks = [];
+Creadix.data.notifications = [];
+Creadix.data.activityLogs = [];
