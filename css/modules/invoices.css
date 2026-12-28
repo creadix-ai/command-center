@@ -1,0 +1,37 @@
+.invoice-head { align-items: flex-end; }
+.invoice-section { margin-bottom: var(--s6); }
+.invoice-section > h2 { margin-bottom: var(--s1); }
+.invoice-section__note { margin-bottom: var(--s4); color: var(--ink-muted); font-size: var(--text-sm); }
+.invoice-section > h2 + .panel { margin-top: var(--s4); }
+.text-warning { color: var(--warning); font-weight: 600; }
+
+/* The side stripe repeats what the button and the reasons already say in words */
+.bills { display: grid; gap: var(--s3); }
+.bill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4) var(--s5); padding: var(--s4) var(--s5); }
+.bill__main { flex: 1 1 18rem; min-width: 0; }
+.bill__clients { color: var(--ink-muted); font-size: var(--text-sm); }
+.bill__blockers { margin-top: var(--s2); color: var(--danger); font-size: var(--text-sm); list-style: none; padding: 0; }
+.bill__side { display: grid; justify-items: end; gap: var(--s2); }
+.bill__total { font-family: var(--font-heading); font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.btn--success { background: var(--success); color: #fff; }
+.btn--success:hover { background: #145634; }
+.bill .btn--danger:disabled, .bill .btn--danger:disabled:hover { background: var(--danger); color: #fff; }
+.invoice-reports .row, .invoice-list .row { gap: var(--s2); }
+
+.invoice-services__title { margin: var(--s4) 0 var(--s1); font-size: var(--text-sm); }
+.invoice-services { white-space: pre-line; font-size: var(--text-sm); max-height: 14rem; overflow: auto; }
+
+.dialog--invoice { width: min(860px, calc(100vw - 2rem)); }
+.invoice-desk { display: grid; gap: var(--s4); background: var(--neutral-tint); }
+.invoice-paper { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
+
+/* The Project Manager stays on the client's page */
+@container table (min-width: 561px) and (max-width: 860px) {
+  .invoice-reports .table :is(th, td):nth-child(2) { display: none; }
+  .invoice-reports .table :is(th, td), .invoice-list .table :is(th, td) { padding-inline: var(--s3); }
+  .invoice-list .badge { white-space: normal; }
+}
+@media (max-width: 560px) {
+  .bill__side { justify-items: start; width: 100%; }
+  .invoice-desk { padding: var(--s3); }
+}

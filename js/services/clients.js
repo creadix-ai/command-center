@@ -203,6 +203,12 @@ Creadix.clientService = (function () {
   }
 
   function saveContract(id, clientId, input) {
+    // Everyone else keeps the price that is there
+    if (!permissions.editPrice()) {
+      const current = id && store.byId("contracts", id);
+      if (!current) return { errors: { amount: "Only a Founder can add a contract, because it sets the price." } };
+      input = { ...input, type: current.projectValue ? "PROJECT" : "RETAINER", amount: current.projectValue || current.monthlyRetainer, billing: current.billing };
+    }
     const errors = validateContract(id, clientId, input);
     if (has(errors)) return { errors };
     const { type, amount, ...rest } = input;

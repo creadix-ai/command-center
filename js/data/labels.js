@@ -25,6 +25,20 @@ Creadix.data.labels = {
     PAID: { label: "Paid", tone: "success" },
     OVERDUE: { label: "Overdue", tone: "danger" }
   },
+  invoiceReport: {
+    WAITING_REPORT: { label: "Waiting for report", tone: "neutral" },
+    SUBMITTED: { label: "To authorize", tone: "info" },
+    SENT_BACK: { label: "Sent back", tone: "warning" },
+    AUTHORIZED: { label: "Authorized", tone: "success" },
+    CHANGED: { label: "Authorize again", tone: "warning" },
+    INVOICED: { label: "Invoiced", tone: "success" }
+  },
+  invoice: {
+    ISSUED: { label: "Waiting for payment", tone: "info" },
+    OVERDUE: { label: "Overdue", tone: "danger" },
+    PAID: { label: "Paid", tone: "success" },
+    CANCELLED: { label: "Cancelled", tone: "neutral" }
+  },
   contractState: {
     CURRENT: { label: "Running", tone: "success" },
     FUTURE: { label: "Not started", tone: "info" },

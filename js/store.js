@@ -21,7 +21,8 @@ Creadix.store = (function () {
 
   const PREFIX = { clients: "CLI", clientServices: "CSV", contracts: "CON", clientHealth: "CHR", clientMeetings: "MTG", activityLogs: "LOG",
     projects: "PRJ", tasks: "TSK", approvals: "APR", milestones: "MLS", deliverables: "DLV", projectUpdates: "UPD",
-    notifications: "NTF", taskChecklists: "CHK", taskComments: "CMT", taskLinks: "LNK" };
+    notifications: "NTF", taskChecklists: "CHK", taskComments: "CMT", taskLinks: "LNK",
+    billingDetails: "BIL", invoiceReports: "RPT", invoices: "INV", invoiceSettings: "SET" };
   /* Where changes are kept: Local Storage in the prototype, memory in the
      shared version, where the server holds the real records */
   let records = storage;

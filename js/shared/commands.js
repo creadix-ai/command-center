@@ -3,7 +3,7 @@
    records: check() decides whether the person may do it and keeps only the
    fields that belong to it. Nothing the browser sends is trusted. */
 Creadix.commands = (function () {
-  const { store, permissions: can, clientService, taskService, projectService } = Creadix;
+  const { store, permissions: can, clientService, taskService, projectService, invoiceService } = Creadix;
   const { labels, services, taskTemplates, onboardingRequirements } = Creadix.data;
 
   function refuse(message) { const error = new Error(message); error.refused = true; throw error; }
@@ -49,6 +49,9 @@ Creadix.commands = (function () {
   const PROJECT = { name: text(160), service, managerId: person("PROJECT_MANAGER"), startDate: date, dueDate: date, driveUrl: link, description: text(5000) };
   const TASK = { title: text(200), assigneeId: person(), dueDate: date, priority: codeOf("priority"), description: text(5000) };
 
+  const month = (value) => invoiceService.months().includes(value) ? value : refuse("Unexpected month.");
+  const report = (reportId) => { const record = found(store.byId("invoiceReports", reportId)); client(record.clientId); return record.id; };
+
   const id = (record) => record.id;
   const same = (...args) => args;
 
@@ -63,7 +66,7 @@ Creadix.commands = (function () {
     "client.requirement": { on: "clientService", method: "setRequirement", pack: same,
       check: (clientId, key, done) => { allow(can.editClient(client(clientId))); return [clientId, oneOf(...onboardingRequirements.map((entry) => entry.key))(key), yesNo(done)]; } },
     "client.contract": { on: "clientService", method: "saveContract", pack: same, edits: (contractId) => ["contracts", contractId],
-      check: (contractId, clientId, values) => { allow(can.editContract(client(clientId))); return [ownedBy("contracts", contractId, "clientId", clientId), clientId, required(shape(values, CONTRACT), "type", "billing", "renewalStatus")]; } },
+      check: (contractId, clientId, values) => { allow(can.editContract(client(clientId)) && (contractId || can.editPrice())); return [ownedBy("contracts", contractId, "clientId", clientId), clientId, required(shape(values, CONTRACT), "type", "billing", "renewalStatus")]; } },
     "client.health": { on: "clientService", method: "saveHealth", pack: same,
       check: (clientId, values) => { allow(can.editClient(client(clientId))); return [clientId, required(shape(values, { level: codeOf("health"), reason: text(1000) }), "level")]; } },
     "client.meeting": { on: "clientService", method: "saveMeeting", pack: same, edits: (meetingId) => ["clientMeetings", meetingId],
@@ -95,6 +98,23 @@ Creadix.commands = (function () {
     "project.verify": { on: "projectService", method: "verify", pack: (item) => [item.id], check: (projectId) => { const item = project(projectId); allow(projectService.closure(item).canVerify); return [item]; } },
     "project.close": { on: "projectService", method: "close", pack: (item) => [item.id], check: (projectId) => { const item = project(projectId); allow(projectService.closure(item).canClose); return [item]; } },
     "project.reopen": { on: "projectService", method: "reopen", pack: (item) => [item.id], check: (projectId) => { const item = project(projectId); allow(can.closeProject() && item.closed); return [item]; } },
+
+    "invoice.billing": { on: "invoiceService", method: "saveBilling", pack: same,
+      check: (clientId, values) => { const record = client(clientId); allow(can.editBillTo() || can.submitReport(record)); return [clientId, shape(values, { company: text(160), address: text(400), services: text(4000) })]; } },
+    "invoice.submit": { on: "invoiceService", method: "submit", pack: same,
+      check: (clientId, contractId, value, values) => { allow(can.submitReport(client(clientId))); return [clientId, ownedBy("contracts", contractId, "clientId", clientId), month(value), shape(values, { reportUrl: link, note: text(2000) })]; } },
+    "invoice.authorize": { on: "invoiceService", method: "authorize", pack: same, edits: (reportId) => ["invoiceReports", reportId],
+      check: (reportId, value) => { allow(can.authorizeInvoice()); return [report(reportId), amount(value)]; } },
+    "invoice.sendBack": { on: "invoiceService", method: "sendBack", pack: same, edits: (reportId) => ["invoiceReports", reportId],
+      check: (reportId, values) => { allow(can.authorizeInvoice()); return [report(reportId), shape(values, { reason: text(1000) })]; } },
+    "invoice.issue": { on: "invoiceService", method: "issue", pack: same,
+      check: (value, key, total) => { allow(can.issueInvoice()); return [month(value), text(200)(key), amount(total)]; } },
+    "invoice.paid": { on: "invoiceService", method: "markPaid", pack: same, edits: (invoiceId) => ["invoices", invoiceId],
+      check: (invoiceId) => { allow(can.issueInvoice()); return [found(store.byId("invoices", invoiceId)).id]; } },
+    "invoice.cancel": { on: "invoiceService", method: "cancel", pack: same, edits: (invoiceId) => ["invoices", invoiceId],
+      check: (invoiceId, values) => { allow(can.authorizeInvoice()); return [found(store.byId("invoices", invoiceId)).id, shape(values, { reason: text(1000) })]; } },
+    "invoice.settings": { on: "invoiceService", method: "saveSettings", pack: same,
+      check: (values) => { allow(can.invoiceSettings()); return [shape(values, { companyName: text(160), address: text(400), phone: text(40), email: text(200), bankName: text(80), accountNumber: text(40), accountName: text(160), dueDays: whole(1, 90), terms: text(1000) })]; } },
 
     "task.save": { on: "taskService", method: "save", pack: same, edits: (taskId) => ["tasks", taskId],
       check: (taskId, projectId, values) => {

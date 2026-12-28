@@ -17,3 +17,7 @@ Creadix.data.taskComments = [];
 Creadix.data.taskLinks = [];
 Creadix.data.notifications = [];
 Creadix.data.activityLogs = [];
+Creadix.data.billingDetails = [];
+Creadix.data.invoiceReports = [];
+Creadix.data.invoices = [];
+Creadix.data.invoiceSettings = [];

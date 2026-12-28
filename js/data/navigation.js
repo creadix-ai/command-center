@@ -9,7 +9,8 @@ Creadix.data.navigation = [
   ] },
   { title: "Business", items: [
     { id: "clients", label: "Clients", icon: "clients", status: "ready" },
-    { id: "contracts", label: "Contracts", icon: "contracts", status: "ready", purpose: "Contract terms, renewal dates and renewal progress for every client." }
+    { id: "contracts", label: "Contracts", icon: "contracts", status: "ready", purpose: "Contract terms, renewal dates and renewal progress for every client." },
+    { id: "invoices", label: "Invoices", icon: "invoices", status: "ready" }
   ] },
   { title: "Operations", items: [
     { id: "projects", label: "Projects", icon: "projects", status: "ready" },

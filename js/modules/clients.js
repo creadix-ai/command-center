@@ -63,15 +63,18 @@ Creadix.pages.clients = (function () {
   }
 
   function contractForm(client, contract, preset = {}) {
+    const price = can.editPrice();
+    const terms = contract && { type: contract.projectValue ? "PROJECT" : "RETAINER", amount: contract.projectValue || contract.monthlyRetainer, billing: contract.billing };
     formDialog({
+      intro: price ? null : `The price is ${utils.formatRupiah(terms.amount)}. Only a Founder can change it.`,
       title: contract ? "Edit contract" : "Add contract",
       submitLabel: contract ? "Save changes" : "Add contract",
       values: contract ? { ...contract, type: contract.projectValue ? "PROJECT" : "RETAINER", amount: contract.projectValue || contract.monthlyRetainer }
         : { type: "RETAINER", billing: "MONTHLY", renewalStatus: "UPCOMING", followUpId: client.managerId, ...preset },
       fields: [
-        { name: "type", label: "Contract type", options: [{ value: "RETAINER", label: "Monthly retainer" }, { value: "PROJECT", label: "One-time project" }] },
-        { name: "amount", label: "Amount", type: "money", required: true, hint: "Per month for a retainer, in total for a project." },
-        { name: "billing", label: "Retainer is paid", options: [{ value: "MONTHLY", label: "Every month" }, { value: "QUARTERLY", label: "Every 3 months" }] },
+        price && { name: "type", label: "Contract type", options: [{ value: "RETAINER", label: "Monthly retainer" }, { value: "PROJECT", label: "One-time project" }] },
+        price && { name: "amount", label: "Amount", type: "money", required: true, hint: "Per month for a retainer, in total for a project." },
+        price && { name: "billing", label: "Retainer is paid", options: [{ value: "MONTHLY", label: "Every month" }, { value: "QUARTERLY", label: "Every 3 months" }] },
         { name: "contractUrl", label: "Contract or SOW link", type: "url" },
         { name: "startDate", label: "Start date", type: "date" },
         { name: "endDate", label: "End date", type: "date", hint: "Reminders come 60, 30 and 7 days before." },
@@ -79,8 +82,8 @@ Creadix.pages.clients = (function () {
         { name: "paymentStatus", label: "Payment status", options: [{ value: "", label: "Not set" }, ...choices("payment")] },
         { name: "renewalStatus", label: "Renewal status", options: choices("renewal") },
         { name: "followUpId", label: "Renewal follow-up", options: [{ value: "", label: "Not assigned" }, ...people(["OPERATIONAL_MANAGER", "PROJECT_MANAGER", "FOUNDER"])] }
-      ],
-      onSave: saver((values) => service.saveContract(contract ? contract.id : null, client.id, values), contract ? "Contract saved" : "Contract added")
+      ].filter(Boolean),
+      onSave: saver((values) => service.saveContract(contract ? contract.id : null, client.id, price ? values : { ...values, ...terms }), contract ? "Contract saved" : "Contract added")
     });
   }
 
@@ -195,7 +198,7 @@ Creadix.pages.clients = (function () {
         ["Phone", client.contactPhone],
         ["Internal notes", client.notes]
       ]) })),
-      at(6, ui.panel({ title: "Contract summary", actions: can.editContract(client) && (contract ? small("Edit", () => contractForm(client, contract), "Edit contract") : small("Add contract", () => contractForm(client))),
+      at(6, ui.panel({ title: "Contract summary", actions: can.editContract(client) && (contract ? small("Edit", () => contractForm(client, contract), "Edit contract") : can.editPrice() && small("Add contract", () => contractForm(client))),
         body: contract ? contractDetails(contract) : ui.empty({ title: "No contract yet", text: "Add the value and dates to start renewal reminders." }) })),
       at(6, ui.panel({ title: "Client health", actions: can.editClient(client) && small("Update", () => healthForm(client), "Update client health"), body: health
         ? h("div", { class: "health" }, h("div", { class: "row" }, ui.badge(labels.health[health.level]), health.sample && ui.badge({ label: "Sample data" })), h("p", null, health.reason))
@@ -243,7 +246,7 @@ Creadix.pages.clients = (function () {
     const latest = contracts[0];
     const preset = latest && latest.endDate ? { startDate: utils.addDays(latest.endDate, 1), amount: latest.monthlyRetainer || null, billing: latest.billing === "QUARTERLY" ? "QUARTERLY" : "MONTHLY" } : {};
     return h("div", null,
-      h("div", { class: "tab-head" }, h("h2", null, "Contracts"), can.editContract(client) && ui.button({ label: "Add contract", variant: "primary", onClick: () => contractForm(client, null, preset) })),
+      h("div", { class: "tab-head" }, h("h2", null, "Contracts"), can.editPrice() && ui.button({ label: "Add contract", variant: "primary", onClick: () => contractForm(client, null, preset) })),
       contracts.length ? h("div", { class: "grid" }, contracts.map((contract) => {
         const state = service.contractState(contract);
         const name = contract.endDate ? `${contract.projectValue ? "Project" : "Retainer"} to ${utils.formatDate(contract.endDate)}` : `${contract.projectValue ? "Project" : "Retainer"}, no end date`;

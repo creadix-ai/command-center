@@ -6,10 +6,12 @@ Creadix.permissions = (function () {
   const HIDDEN_PAGES = {
     OPERATIONAL_MANAGER: ["settings"],
     PROJECT_MANAGER: ["settings"],
-    CREATIVE: ["clients", "contracts", "reports", "settings"],
-    FREELANCER: ["clients", "contracts", "reports", "settings", "team"],
+    CREATIVE: ["clients", "contracts", "invoices", "reports", "settings"],
+    FREELANCER: ["clients", "contracts", "invoices", "reports", "settings", "team"],
     FINANCE: ["projects", "tasks", "approvals", "team", "settings"]
   };
+
+  const INVOICE_FOUNDER = "USR-001"; // the Founder who authorizes invoices, together with Operations
 
   const me = () => store.currentUser();
   const is = (...roles) => roles.includes(me().role);
@@ -42,6 +44,16 @@ Creadix.permissions = (function () {
     addClient: () => is("FOUNDER", "OPERATIONAL_MANAGER", "PROJECT_MANAGER"),
     editClient: (client) => runsEverything() || manages(client),
     editContract: (client) => runsEverything() || manages(client) || is("FINANCE"),
+    /* Prices come only from the Founders. Decided on 29 Dec 2026 */
+    editPrice: () => is("FOUNDER"),
+    submitReport: (client) => runsEverything() || manages(client),
+    isInvoiceApprover: (user) => user.role === "OPERATIONAL_MANAGER" || user.id === INVOICE_FOUNDER,
+    authorizeInvoice: () => is("OPERATIONAL_MANAGER") || me().id === INVOICE_FOUNDER,
+    seeInvoices: () => runsEverything() || is("FINANCE"),
+    issueInvoice: () => is("FINANCE"),
+    invoiceSettings: () => is("FOUNDER"),
+    /* Billing company and address: Finance only. Decided on 29 Dec 2026 */
+    editBillTo: () => is("FINANCE"),
     addProject: () => is("FOUNDER", "OPERATIONAL_MANAGER", "PROJECT_MANAGER"),
     addProjectFor: (client) => runsEverything() || manages(client),
     leadsProject,

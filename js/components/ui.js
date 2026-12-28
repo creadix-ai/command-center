@@ -54,7 +54,7 @@ Creadix.ui = (function () {
         const entry = typeof option === "string" ? { value: option, label: option } : option;
         return h("option", { value: entry.value, selected: entry.value === value }, entry.label);
       }));
-    } else if (type === "textarea") control = h("textarea", { ...shared, class: "field__control field__control--area", rows: 3 }, value || "");
+    } else if (type === "textarea") control = h("textarea", { rows: 3, ...shared, class: "field__control field__control--area" }, value || "");
     else control = h("input", { type, value, ...shared });
     return h("div", { class: "field" },
       h("label", { class: "field__label", for: id }, label, required && h("span", { class: "field__required" }, " (required)")),

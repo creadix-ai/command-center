@@ -5,7 +5,7 @@
   const workspace = document.getElementById("workspace");
   const scrim = document.getElementById("scrim");
 
-  const READY = { overview: pages.overview, clients: pages.clients, contracts: pages.contracts, projects: pages.projects, tasks: pages.tasks };
+  const READY = { overview: pages.overview, clients: pages.clients, contracts: pages.contracts, invoices: pages.invoices, projects: pages.projects, tasks: pages.tasks };
   const viewFor = (item) => item.status === "ready" ? READY[item.id]
     : { core: pages.modulePlan, planned: pages.comingSoon, reference: pages.designSystem }[item.status];
 
