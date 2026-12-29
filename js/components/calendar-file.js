@@ -59,6 +59,13 @@ Creadix.calendarFile = (function () {
     const shared = strings ? all(strings, "si").map(textOf) : [];
     const targets = new Map(all(relations, "Relationship").map((item) => [item.getAttribute("Id"), item.getAttribute("Target")]));
     const relationId = (sheet) => sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sheet.getAttribute("r:id");
+    /* Links behind cells, such as REF and LINK, by cell name: "G8" */
+    async function linksOf(page, target) {
+      const path = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+      const file = await open(path.replace(/([^/]+)$/, "_rels/$1.rels"));
+      const urls = new Map(file ? all(file, "Relationship").map((item) => [item.getAttribute("Id"), item.getAttribute("Target")]) : []);
+      return new Map(all(page, "hyperlink").map((item) => [item.getAttribute("ref"), urls.get(relationId(item))]));
+    }
     return all(book, "sheet").map((sheet) => ({ name: sheet.getAttribute("name"), rows: async () => {
       const target = targets.get(relationId(sheet));
       const page = await open(target.startsWith("/") ? target.slice(1) : "xl/" + target);
@@ -72,7 +79,9 @@ Creadix.calendarFile = (function () {
         });
         rows[Number(row.getAttribute("r")) - 1] = Array.from(cells, (value) => typeof value === "string" ? value.trim() : value === undefined ? "" : value);
       });
-      return Array.from(rows, (row) => row || []);
+      const result = Array.from(rows, (row) => row || []);
+      result.links = await linksOf(page, target);
+      return result;
     } }));
   }
 
@@ -101,7 +110,15 @@ Creadix.calendarFile = (function () {
     return named >= 0 && named !== actual ? `The calendar says ${String(written).trim()}, but this is a ${NAMES[actual]}.` : null;
   };
 
-  const HEADERS = { day: /^(day|hari)$/, date: /^(date|tanggal|tgl)\b/, format: /^(content output|output|format|content type|jenis)/, pillar: /pillar|pilar/, title: /^(content title|title|judul|topic|topik)/, brief: /^brief/, status: /^status/ };
+  /* The nearest date that falls on the day written in the calendar */
+  function onWrittenDay(written, date) {
+    const named = DAYS.findIndex((names) => names.includes(String(written || "").trim().toLowerCase()));
+    if (named < 0) return date;
+    const shift = (named - new Date(date + "T00:00:00Z").getUTCDay() + 10) % 7 - 3;
+    return Creadix.utils.addDays(date, shift);
+  }
+
+  const HEADERS = { day: /^(day|hari)$/, date: /^(date|tanggal|tgl)\b/, format: /^(content output|output|format|content type|jenis)/, pillar: /pillar|pilar/, title: /^(content title|title|judul|topic|topik)/, brief: /^brief/, status: /^status/, deadline: /^deadline/, ref: /^(ref|reference|referensi)$/, link: /^link$/ };
 
   /* One entry per dated row. near: a date inside the project */
   function readRows(cells, near) {
@@ -110,21 +127,32 @@ Creadix.calendarFile = (function () {
     const top = cells.findIndex((row) => find(row, HEADERS.date) >= 0 && (find(row, HEADERS.title) >= 0 || find(row, HEADERS.format) >= 0));
     if (top < 0) throw problem("No content calendar was found here. It needs a heading row with Date Post and Content Title.");
     const columns = Object.fromEntries(Object.entries(HEADERS).map(([key, pattern]) => [key, find(cells[top], pattern)]));
-    if (columns.status < 0) columns.status = find(cells[top + 1], HEADERS.status); // under Design/Video
+    // These stand one row lower, under Design/Video
+    ["status", "deadline", "ref", "link"].forEach((key) => { if (columns[key] < 0) columns[key] = find(cells[top + 1], HEADERS[key]); });
+    const letter = (index) => index < 26 ? String.fromCharCode(65 + index) : letter(Math.floor(index / 26) - 1) + letter(index % 26);
+    const linkIn = (row, line, key) => {
+      if (columns[key] < 0) return null;
+      const url = (cells.links && cells.links.get(letter(columns[key]) + line)) || (clean(row[columns[key]]).match(/https:\/\/\S+/) || [])[0];
+      return /^https:\/\/\S{3,1990}$/.test(url || "") ? url : null;
+    };
     const get = (row, key) => columns[key] < 0 ? "" : clean(row[columns[key]]);
     const rows = [];
     let undated = 0;
-    cells.slice(top + 1).forEach((row) => {
+    cells.slice(top + 1).forEach((row, index) => {
       const title = get(row, "title"), format = get(row, "format"), pillar = get(row, "pillar");
       const date = columns.date < 0 ? null : dateOf(row[columns.date], near);
       if (!date) { if (format && title && !HEADERS.title.test(title.toLowerCase())) undated += 1; return; }
       const name = (title ? [format, title].filter(Boolean).join(": ") : [format, pillar].filter(Boolean).join(", ") || "Content").replace(/\s+/g, " ");
-      const brief = get(row, "brief");
-      rows.push({ date, title: name.length > 180 ? name.slice(0, 177) + "..." : name, description: [`Content date: ${Creadix.utils.formatDate(date)}`, pillar && `Content pillar: ${pillar}`, brief && "\n" + (brief.length > 4000 ? brief.slice(0, 4000) + "..." : brief)].filter(Boolean).join("\n"),
+      const brief = get(row, "brief"), ref = get(row, "ref"), deadline = columns.deadline < 0 ? "" : row[columns.deadline];
+      const designBy = typeof deadline === "number" ? dateOf(deadline, near) : null;
+      const links = [["ref", "Reference"], ["link", "Work folder"], ["brief", "Brief"]].map(([key, label]) => ({ label, url: linkIn(row, top + 2 + index, key) })).filter((item, at, list) => item.url && list.findIndex((other) => other.url === item.url) === at);
+      rows.push({ date, day: get(row, "day"), dayDate: onWrittenDay(get(row, "day"), date), links, title: name.length > 180 ? name.slice(0, 177) + "..." : name, about: [(designBy || clean(deadline)) && `Design deadline: ${designBy ? Creadix.utils.formatDate(designBy) : clean(deadline)}`, pillar && `Content pillar: ${pillar}`, brief && "\n" + (brief.length > 4000 ? brief.slice(0, 4000) + "..." : brief), ref && !/^https:\/\/\S+$/.test(ref) && `\nReference: ${ref.slice(0, 500)}`].filter(Boolean).join("\n"),
         warning: dayProblem(get(row, "day"), date), posted: /^(posted|published|done|sudah)/i.test(get(row, "status")) });
     });
     if (!rows.length) throw problem("The headings were found, but no row has a date.");
-    return { rows, undated };
+    // A calendar copied from last year: every written day is off by the same number of days
+    const shifts = rows.map((row) => (Date.parse(row.dayDate) - Date.parse(row.date)) / 86400000);
+    return { rows, undated, lastYear: rows.length > 2 && shifts[0] !== 0 && shifts.every((shift) => shift === shifts[0]) };
   }
 
   /* The tab of the project's month, such as "Januari 2027" or "2027 January" */

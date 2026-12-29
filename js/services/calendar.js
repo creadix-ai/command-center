@@ -2,10 +2,25 @@
    updates what it created before and never makes the same content twice. */
 Creadix.calendarService = (function () {
   const { store, utils, activity } = Creadix;
+  const newLinks = (taskId, row) => (row.links || []).filter((link) => !store.where("taskLinks", { taskId }).some((known) => known.url === link.url));
+  /* Designers finish 7 or 14 days before the content is posted. Decided on 29 Dec 2026 */
+  const LEADS = [7, 14], START = 14;
+
+  /* When that day has already passed, the design is due tomorrow, but never after the posting day */
+  function designDue(date, lead = LEADS[0]) {
+    const due = utils.addDays(date, -lead), tomorrow = utils.addDays(utils.today(), 1);
+    return due >= tomorrow ? due : tomorrow < date ? tomorrow : date;
+  }
+  /* The first lines of the description follow the calendar, the rest stays as it was written */
+  function describe(date, due, text) {
+    const start = utils.addDays(date, -START);
+    const rest = (text || "").replace(/^(?:(?:Posting date|Content date|Start design): [^\n]*(?:\n|$))+/, "");
+    return [`Posting date: ${utils.formatDate(date)}`, start >= utils.today() && start < due && `Start design: ${utils.formatDate(start)}`, rest].filter(Boolean).join("\n");
+  }
   const same = (text) => (text || "").trim().toLowerCase().replace(/\s+/g, " ");
 
-  /* What each row means for this project: NEW, SAME, MOVED (date), RENAMED or REMOVED
-     (someone removed its task earlier). rows: { date, title } */
+  /* What each row means for this project: NEW, SAME, MOVED (date), RENAMED, LINKS (same,
+     with new links) or REMOVED (someone removed its task earlier). rows: { date, title } */
   function compare(projectId, rows) {
     const known = store.where("calendarItems", { projectId }).slice();
     const result = rows.map((row) => ({ ...row, state: "NEW", item: null }));
@@ -23,25 +38,32 @@ Creadix.calendarService = (function () {
     match("SAME", (item, row) => item.date === row.date && same(item.title) === same(row.title));
     match("MOVED", (item, row) => once(row, "title") && same(item.title) === same(row.title));
     match("RENAMED", (item, row) => once(row, "date") && item.date === row.date);
+    result.forEach((row) => { if (row.state === "SAME" && newLinks(row.item.taskId, row).length) row.state = "LINKS"; });
     const gone = known.filter((item) => store.byId("tasks", item.taskId));
     return { rows: result, gone };
   }
 
   const doneAlready = (taskId) => (store.byId("tasks", taskId) || {}).status === "COMPLETED";
 
-  function importRows(project, rows, assigneeId) {
+  /* lead: how many days before posting the design must be finished */
+  function importRows(project, rows, assigneeId, lead = LEADS[0]) {
     if (!rows.length) return { errors: { rows: "Choose at least one content date." } };
     const count = { added: 0, changed: 0 };
+    const addLinks = (taskId, row) => newLinks(taskId, row).forEach(({ label, url }) => store.create("taskLinks", { taskId, label, url, userId: store.currentUser().id }));
     compare(project.id, rows).rows.forEach((row) => {
       if (row.state === "SAME") return;
-      if (row.state === "MOVED" || row.state === "RENAMED") {
+      const dueDate = designDue(row.date, lead);
+      if (["MOVED", "RENAMED", "LINKS"].includes(row.state)) {
         if (doneAlready(row.item.taskId)) return;
-        store.update("tasks", row.item.taskId, row.state === "MOVED" ? { dueDate: row.date } : { title: row.title, description: row.description });
-        store.update("calendarItems", row.item.id, { date: row.date, title: row.title });
+        addLinks(row.item.taskId, row);
         count.changed += 1;
+        if (row.state === "LINKS") return;
+        store.update("tasks", row.item.taskId, row.state === "MOVED" ? { dueDate, description: describe(row.date, dueDate, store.byId("tasks", row.item.taskId).description) } : { title: row.title, description: describe(row.date, store.byId("tasks", row.item.taskId).dueDate, row.description) });
+        store.update("calendarItems", row.item.id, { date: row.date, title: row.title });
         return;
       }
-      const task = store.create("tasks", { projectId: project.id, title: row.title, description: row.description, assigneeId, dueDate: row.date, priority: "MEDIUM", status: "TO_DO" });
+      const task = store.create("tasks", { projectId: project.id, title: row.title, description: describe(row.date, dueDate, row.description), assigneeId, dueDate, priority: "MEDIUM", status: "TO_DO" });
+      addLinks(task.id, row);
       if (row.item) store.update("calendarItems", row.item.id, { taskId: task.id, date: row.date, title: row.title });
       else store.create("calendarItems", { projectId: project.id, taskId: task.id, date: row.date, title: row.title });
       count.added += 1;
@@ -55,5 +77,5 @@ Creadix.calendarService = (function () {
     return { count, summary };
   }
 
-  return { compare, importRows };
+  return { compare, importRows, designDue, LEADS };
 })();

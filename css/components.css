@@ -91,6 +91,9 @@
 
 /* Dialog */
 .dialog { width: min(720px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: var(--r-panel); box-shadow: var(--shadow-float); color: inherit; overflow: hidden; }
+.dialog[open] { display: flex; flex-direction: column; } /* the middle scrolls, the buttons stay in view */
+.dialog > * { flex: none; }
+.dialog > .form, .dialog > .dialog__body { flex: 0 1 auto; min-height: 0; }
 .dialog--small { width: min(460px, calc(100vw - 2rem)); }
 .dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .form { display: flex; flex-direction: column; max-height: calc(100dvh - 2rem); }

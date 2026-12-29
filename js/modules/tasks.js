@@ -98,7 +98,12 @@ Creadix.pages.tasks = (function () {
     function paint() {
       const tasks = service.list(filters);
       count.textContent = Object.values(filters).some(Boolean) ? `${tasks.length} of ${plural(visible.length, "task")}` : plural(visible.length, "task");
-      results.replaceChildren(tasks.length ? (view === "board" ? boardView(tasks) : listView(tasks)) : visible.length
+      if (view === "board") { // also without tasks, so the board can always be opened
+        results.replaceChildren(boardView(tasks));
+        if (!tasks.length) results.prepend(h("p", { class: "muted board__note" }, visible.length ? "No tasks match these filters." : "No tasks yet. Tasks assigned to you appear here."));
+        return;
+      }
+      results.replaceChildren(tasks.length ? listView(tasks) : visible.length
         ? emptyPanel({ title: "No tasks match", text: "Change the search or clear the filters.", action: ui.button({ label: "Clear filters", onClick: () => { filters = { ...EMPTY }; Creadix.refresh(); } }) })
         : emptyPanel({ title: "No tasks yet", text: "Tasks assigned to you appear here." }));
     }

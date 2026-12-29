@@ -42,6 +42,8 @@ Creadix.commands = (function () {
     return result;
   }
 
+  const calendarLinks = (value) => Array.isArray(value) && value.length <= 5 ? value.map((item) => required(shape(item, { label: text(120), url: link }), "label", "url")) : refuse("Unexpected links.");
+
   /* Choices that must always have a value: an empty one is ignored */
   const keep = (values, ...keys) => { keys.forEach((key) => { if (values[key] === null) delete values[key]; }); return values; };
   const required = (values, ...keys) => { if (keys.some((key) => !values[key])) refuse("Something is missing. Fill in the form again."); return values; };
@@ -97,12 +99,12 @@ Creadix.commands = (function () {
       check: (itemId, projectId, values) => { const item = project(projectId); allow(can.postUpdate(item)); return [ownedBy("deliverables", itemId, "projectId", projectId), item, required(shape(values, { title: text(200), version: whole(1, 99), status: codeOf("deliverable"), url: link }), "version", "status")]; } },
     "project.comment": { on: "projectService", method: "commentDeliverable", pack: (item, value, parentId = null, deliverableId = null) => [item.id, value, parentId, deliverableId],
       check: (projectId, value, parentId, deliverableId) => [project(projectId), text(3000)(value || ""), ownedBy("deliverableComments", parentId, "projectId", projectId), ownedBy("deliverables", deliverableId, "projectId", projectId)] },
-    "project.calendar": { on: "calendarService", method: "importRows", pack: (item, rows, assigneeId = null) => [item.id, rows, assigneeId],
-      check: (projectId, rows, assigneeId) => {
+    "project.calendar": { on: "calendarService", method: "importRows", pack: (item, rows, assigneeId = null, lead = 7) => [item.id, rows, assigneeId, lead],
+      check: (projectId, rows, assigneeId, lead = 7) => {
         const current = open(project(projectId));
         allow(can.leadsProject(current));
         if (!Array.isArray(rows) || rows.length > 100) refuse("Upload one month at a time, with 100 dates or fewer.");
-        return [current, rows.map((row) => required(shape(row, { date, title: text(200), description: text(5000) }), "date", "title")), assigneeId ? person()(assigneeId) : null];
+        return [current, rows.map((row) => required(shape(row, { date, title: text(200), description: text(5000), links: calendarLinks }), "date", "title")), assigneeId ? person()(assigneeId) : null, oneOf(...calendarService.LEADS)(lead)];
       } },
     "project.update": { on: "projectService", method: "postUpdate", pack: (item, values) => [item.id, values],
       check: (projectId, values) => { const item = project(projectId); allow(can.postUpdate(item)); return [item, shape(values, { done: text(3000), next: text(3000), help: text(3000) })]; } },
