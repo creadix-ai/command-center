@@ -45,3 +45,16 @@
 .comment__topic { color: var(--ink-muted); font-weight: 600; }
 .comments-below { margin-top: var(--s5); }
 .history__filter { font-size: var(--text-sm); font-weight: 400; }
+
+/* Upload content calendar */
+.dialog--calendar { width: min(720px, calc(100vw - 2rem)); }
+.calendar__problem { margin-block: var(--s3); padding: var(--s3) var(--s4); background: var(--warning-bg); color: var(--warning); border-radius: var(--r-control); font-size: var(--text-sm); }
+.calendar__rows { margin-block: var(--s4); border-block: 1px solid var(--line); }
+.calendar__rows > li { padding-inline: 0; }
+.calendar__row { flex: 1; align-items: flex-start; min-width: 0; }
+.calendar__row > span { display: grid; min-width: 0; }
+.calendar__title { overflow-wrap: anywhere; font-weight: 400; }
+.calendar__warning { color: var(--warning); font-size: var(--text-sm); }
+.drive-links { display: grid; gap: var(--s1); }
+.dialog--calendar .field + .field { margin-top: var(--s4); }
+.dialog--calendar .form__grid .field { margin-top: 0; }

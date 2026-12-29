@@ -3,7 +3,7 @@
    records: check() decides whether the person may do it and keeps only the
    fields that belong to it. Nothing the browser sends is trusted. */
 Creadix.commands = (function () {
-  const { store, permissions: can, clientService, taskService, projectService, invoiceService } = Creadix;
+  const { store, permissions: can, clientService, taskService, projectService, invoiceService, calendarService } = Creadix;
   const { labels, services, taskTemplates, onboardingRequirements } = Creadix.data;
 
   function refuse(message) { const error = new Error(message); error.refused = true; throw error; }
@@ -21,7 +21,7 @@ Creadix.commands = (function () {
   const text = (max) => (value) => { if (typeof value !== "string") refuse("Unexpected text."); const clean = value.trim(); if (clean.length > max) refuse(`Keep text under ${max} characters.`); return clean || null; };
   const oneOf = (...values) => (value) => values.includes(value) ? value : refuse("Unexpected choice.");
   const codeOf = (group) => oneOf(...Object.keys(labels[group]));
-  const date = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value ? value : refuse("Unexpected date.");
+  const date = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value ? value : refuse("Unexpected date.");
   const link = (value) => /^https:\/\/\S{3,1990}$/.test(value) ? value : refuse("Links must start with https://");
   const amount = (value) => Number.isInteger(value) && value >= 0 && value < 1e12 ? value : refuse("Unexpected amount.");
   const whole = (min, max) => (value) => Number.isInteger(value) && value >= min && value <= max ? value : refuse("Unexpected number.");
@@ -97,6 +97,13 @@ Creadix.commands = (function () {
       check: (itemId, projectId, values) => { const item = project(projectId); allow(can.postUpdate(item)); return [ownedBy("deliverables", itemId, "projectId", projectId), item, required(shape(values, { title: text(200), version: whole(1, 99), status: codeOf("deliverable"), url: link }), "version", "status")]; } },
     "project.comment": { on: "projectService", method: "commentDeliverable", pack: (item, value, parentId = null, deliverableId = null) => [item.id, value, parentId, deliverableId],
       check: (projectId, value, parentId, deliverableId) => [project(projectId), text(3000)(value || ""), ownedBy("deliverableComments", parentId, "projectId", projectId), ownedBy("deliverables", deliverableId, "projectId", projectId)] },
+    "project.calendar": { on: "calendarService", method: "importRows", pack: (item, rows, assigneeId = null) => [item.id, rows, assigneeId],
+      check: (projectId, rows, assigneeId) => {
+        const current = open(project(projectId));
+        allow(can.leadsProject(current));
+        if (!Array.isArray(rows) || rows.length > 100) refuse("Upload one month at a time, with 100 dates or fewer.");
+        return [current, rows.map((row) => required(shape(row, { date, title: text(200), description: text(5000) }), "date", "title")), assigneeId ? person()(assigneeId) : null];
+      } },
     "project.update": { on: "projectService", method: "postUpdate", pack: (item, values) => [item.id, values],
       check: (projectId, values) => { const item = project(projectId); allow(can.postUpdate(item)); return [item, shape(values, { done: text(3000), next: text(3000), help: text(3000) })]; } },
     "project.verify": { on: "projectService", method: "verify", pack: (item) => [item.id], check: (projectId) => { const item = project(projectId); allow(projectService.closure(item).canVerify); return [item]; } },

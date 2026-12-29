@@ -156,6 +156,22 @@ Creadix.pages.projects = (function () {
         state.closed && can.closeProject() && ui.button({ label: "Reopen project", onClick: () => { service.reopen(project); done("Project reopened"); } }))) });
   }
 
+  /* Every Google Drive link of the project: its folders, the work and the deliverables */
+  const workLinks = (project) => {
+    const links = [...project.visibleTasks.flatMap((task) => taskService.links(task.id).map((link) => ({ url: link.url, text: link.label === "Submitted work" ? task.title : `${task.title}: ${link.label}` }))),
+      ...service.deliverablesFor(project.id).filter((item) => item.url).map((item) => ({ url: item.url, text: `Deliverable: ${item.title}` }))];
+    return links.filter((link, index) => links.findIndex((other) => other.url === link.url && other.text === link.text) === index);
+  };
+  function driveLinks(project) {
+    const clientUrl = can.seeClient(project.client) && project.client.driveUrl;
+    const work = workLinks(project);
+    const links = [project.driveUrl && { url: project.driveUrl, text: "Project folder" }, clientUrl && { url: clientUrl, text: "Client folder" }, ...work.slice(0, 6)].filter(Boolean);
+    const add = !project.driveUrl && can.leadsProject(project) && small("Add project folder", () => projectForm(project));
+    if (!links.length && !add) return null;
+    return h("div", { class: "drive-links" }, links.map((link) => h("div", null, outside(link.url, link.text))),
+      work.length > 6 && h("a", { class: "text-link", href: router.href(`projects/${project.id}/files`) }, `See all ${work.length} links`), add && h("div", null, add));
+  }
+
   function overviewTab(project) {
     const updates = service.updatesFor(project.id).slice(0, 4);
     const milestones = service.milestonesFor(project.id);
@@ -171,6 +187,7 @@ Creadix.pages.projects = (function () {
         ["Progress", ui.progress(project.progress, "Project progress")],
         ["Start date", utils.formatDate(project.startDate)],
         ["Deadline", twoLines(utils.formatDate(project.dueDate), !project.closed && utils.daysUntil(project.dueDate) < 0 && utils.formatDue(project.dueDate))],
+        ["Google Drive", driveLinks(project)],
         ["Description", project.description]
       ]) })),
       at(6, ui.panel({ title: "Blockers and overdue tasks", flush: true, body: issues.length
@@ -200,7 +217,7 @@ Creadix.pages.projects = (function () {
     const lead = can.leadsProject(project);
     const shown = project.visibleTasks.filter((task) => !can.isArchived(task));
     return h("div", null,
-      h("div", { class: "tab-head" }, h("h2", null, "Tasks"), lead && !project.closed && ui.button({ label: "Add task", variant: "primary", onClick: () => taskForm(null, project.id) })),
+      h("div", { class: "tab-head" }, h("h2", null, "Tasks"), lead && !project.closed && h("div", { class: "row" }, ui.button({ label: "Upload content calendar", onClick: () => Creadix.calendarImport(project) }), ui.button({ label: "Add task", variant: "primary", onClick: () => taskForm(null, project.id) }))),
       archivePanel(project),
       shown.length ? ui.table({
         caption: "Tasks", columns: ["Task", "Assigned to", "Deadline", "Priority", "Status", "Actions"],
@@ -244,14 +261,14 @@ Creadix.pages.projects = (function () {
 
   function filesTab(project) {
     const url = project.driveUrl || (can.seeClient(project.client) && project.client.driveUrl);
-    const links = project.visibleTasks.flatMap((task) => taskService.links(task.id).map((link) => ({ task, link })));
+    const links = workLinks(project);
     return h("div", { class: "grid" },
       at(6, ui.panel({ title: "Project folder", body: url
         ? ui.empty({ title: project.driveUrl ? "Folder linked" : "Using the client's folder", text: project.driveUrl ? "Opens in Google Drive with your own access." : "This project has no folder of its own yet.", action: h("a", { class: "btn btn--secondary", href: url, target: "_blank", rel: "noopener noreferrer" }, "Open in Google Drive") })
         : ui.empty({ title: "No folder linked", text: "Add the Google Drive link in the project details." }) })),
-      at(6, ui.panel({ title: "Links from tasks", body: links.length
-        ? h("ul", { class: "folders" }, links.map(({ task, link }) => h("li", null, outside(link.url, `${task.title}: ${link.label}`))))
-        : ui.empty({ title: "No work links yet", text: "Links the team adds when reporting progress are collected here." }) })),
+      at(6, ui.panel({ title: "Work and deliverables", body: links.length
+        ? h("ul", { class: "folders" }, links.map((link) => h("li", null, outside(link.url, link.text))))
+        : ui.empty({ title: "No work links yet", text: "Links from tasks and deliverables are collected here." }) })),
       project.type === "ONE_TIME" && at(6, ui.panel({ title: "Standard project folders", body: h("div", null, h("p", { class: "muted" }, "The structure to set up in Google Drive."),
         h("ul", { class: "folders" }, h("li", null, h("strong", null, project.name.replace(/\s+/g, "_"))), projectFolders.map((folder) => h("li", { class: "folders__sub" }, folder)))) })));
   }

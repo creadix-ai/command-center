@@ -23,3 +23,4 @@ Creadix.data.invoices = [];
 Creadix.data.invoiceSettings = [];
 Creadix.data.deliverableComments = [];
 Creadix.data.taskArchives = [];
+Creadix.data.calendarItems = [];

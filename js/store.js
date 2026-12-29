@@ -23,7 +23,7 @@ Creadix.store = (function () {
     projects: "PRJ", tasks: "TSK", approvals: "APR", milestones: "MLS", deliverables: "DLV", projectUpdates: "UPD",
     notifications: "NTF", taskChecklists: "CHK", taskComments: "CMT", taskLinks: "LNK",
     billingDetails: "BIL", invoiceReports: "RPT", invoices: "INV", invoiceSettings: "SET",
-    deliverableComments: "DCM", taskArchives: "ARC" };
+    deliverableComments: "DCM", taskArchives: "ARC", calendarItems: "CAL" };
   /* Where changes are kept: Local Storage in the prototype, memory in the
      shared version, where the server holds the real records */
   let records = storage;
