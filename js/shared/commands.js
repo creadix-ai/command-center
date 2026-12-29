@@ -13,6 +13,8 @@ Creadix.commands = (function () {
   const project = (id) => found(projectService.get(id));
   const task = (id) => found(taskService.get(id));
   const open = (item) => { if (item.closed) refuse("This project is closed. Reopen it first."); return item; };
+  /* A task that can still be changed */
+  const live = (current) => { open(current.project); if (can.isArchived(current)) refuse("This task is in the archive and can no longer be changed."); };
   const ownedBy = (entity, id, key, parentId) => { if (id && found(store.byId(entity, id))[key] !== parentId) refuse("This record belongs somewhere else."); return id || null; };
 
   /* ---- Field types ---- */
@@ -93,6 +95,8 @@ Creadix.commands = (function () {
       check: (itemId, projectId, done) => { const item = project(projectId); allow(can.leadsProject(item)); return [ownedBy("milestones", itemId, "projectId", projectId), item, yesNo(done)]; } },
     "project.deliverable": { on: "projectService", method: "saveDeliverable", pack: (itemId, item, values) => [itemId, item.id, values], edits: (itemId) => ["deliverables", itemId],
       check: (itemId, projectId, values) => { const item = project(projectId); allow(can.postUpdate(item)); return [ownedBy("deliverables", itemId, "projectId", projectId), item, required(shape(values, { title: text(200), version: whole(1, 99), status: codeOf("deliverable"), url: link }), "version", "status")]; } },
+    "project.comment": { on: "projectService", method: "commentDeliverable", pack: (item, value, parentId = null, deliverableId = null) => [item.id, value, parentId, deliverableId],
+      check: (projectId, value, parentId, deliverableId) => [project(projectId), text(3000)(value || ""), ownedBy("deliverableComments", parentId, "projectId", projectId), ownedBy("deliverables", deliverableId, "projectId", projectId)] },
     "project.update": { on: "projectService", method: "postUpdate", pack: (item, values) => [item.id, values],
       check: (projectId, values) => { const item = project(projectId); allow(can.postUpdate(item)); return [item, shape(values, { done: text(3000), next: text(3000), help: text(3000) })]; } },
     "project.verify": { on: "projectService", method: "verify", pack: (item) => [item.id], check: (projectId) => { const item = project(projectId); allow(projectService.closure(item).canVerify); return [item]; } },
@@ -120,7 +124,7 @@ Creadix.commands = (function () {
       check: (taskId, projectId, values) => {
         if (!taskId) { allow(can.leadsProject(open(project(projectId)))); return [null, projectId, { priority: "MEDIUM", ...keep(shape(values, { ...TASK, status: oneOf("BACKLOG", "TO_DO") }), "priority") }]; }
         const current = task(taskId);
-        open(current.project);
+        live(current);
         if (can.leadsProject(current.project)) return [taskId, current.projectId, keep(shape(values, TASK), "priority")];
         // The design lead may only pass the task on within his team
         allow(can.delegateTask(current));
@@ -129,17 +133,17 @@ Creadix.commands = (function () {
         return [taskId, current.projectId, { title: current.title, dueDate: current.dueDate, assigneeId }];
       } },
     "task.report": { on: "taskService", method: "report", pack: same, edits: (taskId) => ["tasks", taskId],
-      check: (taskId, values) => { const current = task(taskId); open(current.project); allow(can.updateTask(current)); return [taskId, shape(values, { status: codeOf("task"), blockedReason: text(1000), workUrl: link, note: text(3000) })]; } },
-    "task.remove": { on: "taskService", method: "remove", pack: same, check: (taskId) => { const current = task(taskId); open(current.project); allow(can.leadsProject(current.project)); return [taskId]; } },
+      check: (taskId, values) => { const current = task(taskId); live(current); allow(can.updateTask(current)); return [taskId, shape(values, { status: codeOf("task"), blockedReason: text(1000), workUrl: link, note: text(3000) })]; } },
+    "task.remove": { on: "taskService", method: "remove", pack: same, check: (taskId) => { const current = task(taskId); live(current); allow(can.leadsProject(current.project)); return [taskId]; } },
     "task.step": { on: "taskService", method: "addStep", pack: (item, value) => [item.id, value],
-      check: (taskId, value) => { const current = task(taskId); open(current.project); allow(can.updateTask(current)); return [current, text(300)(value || "")]; } },
+      check: (taskId, value) => { const current = task(taskId); live(current); allow(can.updateTask(current)); return [current, text(300)(value || "")]; } },
     "task.stepDone": { on: "taskService", method: "setStep", pack: (item, stepId, done) => [item.id, stepId, done],
-      check: (taskId, stepId, done) => { const current = task(taskId); open(current.project); allow(can.updateTask(current)); return [current, ownedBy("taskChecklists", stepId, "taskId", taskId), yesNo(done)]; } },
+      check: (taskId, stepId, done) => { const current = task(taskId); live(current); allow(can.updateTask(current)); return [current, ownedBy("taskChecklists", stepId, "taskId", taskId), yesNo(done)]; } },
     "task.stepRemove": { on: "taskService", method: "removeStep", pack: (item, stepId) => [item.id, stepId],
-      check: (taskId, stepId) => { const current = task(taskId); open(current.project); allow(can.updateTask(current)); return [current, ownedBy("taskChecklists", stepId, "taskId", taskId)]; } },
+      check: (taskId, stepId) => { const current = task(taskId); live(current); allow(can.updateTask(current)); return [current, ownedBy("taskChecklists", stepId, "taskId", taskId)]; } },
     "task.link": { on: "taskService", method: "addLink", pack: (item, values) => [item.id, values],
-      check: (taskId, values) => { const current = task(taskId); allow(can.updateTask(current)); return [current, shape(values, { label: text(120), url: link })]; } },
+      check: (taskId, values) => { const current = task(taskId); live(current); allow(can.updateTask(current)); return [current, shape(values, { label: text(120), url: link })]; } },
     "task.comment": { on: "taskService", method: "addComment", pack: (item, value, parentId = null) => [item.id, value, parentId],
-      check: (taskId, value, parentId) => [task(taskId), text(3000)(value || ""), ownedBy("taskComments", parentId, "taskId", taskId)] }
+      check: (taskId, value, parentId) => { const current = task(taskId); if (can.isArchived(current)) live(current); return [current, text(3000)(value || ""), ownedBy("taskComments", parentId, "taskId", taskId)]; } }
   };
 })();

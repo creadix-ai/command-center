@@ -97,7 +97,7 @@ Creadix.projectService = (function () {
   /* Hides a project made by mistake, together with its tasks */
   function remove(id) {
     const project = store.byId("projects", id);
-    activity.add({ action: `Removed project: ${project.name}`, entity: "projects", recordId: id, clientId: project.clientId });
+    activity.add({ action: `Removed project: ${project.name}, with ${utils.plural(store.where("tasks", { projectId: id }).length, "task")}.`, entity: "projects", recordId: id, clientId: project.clientId });
     store.where("tasks", { projectId: id }).forEach((task) => {
       store.where("approvals", { taskId: task.id }).forEach((approval) => store.remove("approvals", approval.id));
       store.remove("tasks", task.id);
@@ -126,6 +126,30 @@ Creadix.projectService = (function () {
     if (has(errors)) return { errors };
     const record = id ? store.update("deliverables", id, values) : store.create("deliverables", { ...values, projectId: project.id });
     log(project, `${id ? "Changed" : "Added"} deliverable: ${record.title}, V${String(record.version).padStart(2, "0")}, ${labels.deliverable[record.status].label}.`, "deliverables", record.id);
+    return { record };
+  }
+
+  /* Comments on the deliverables of one project. deliverableId is empty for all of them. */
+  const deliverableName = (id) => { const item = id && store.byId("deliverables", id); return item ? item.title : "All deliverables"; };
+  function deliverableComments(projectId) {
+    const all = store.where("deliverableComments", { projectId }).map((comment) => ({ ...comment, topic: deliverableName(comment.deliverableId), user: (store.byId("users", comment.userId) || { name: "" }).name }));
+    return all.filter((comment) => !comment.parentId).map((comment) => ({ ...comment, replies: all.filter((reply) => reply.parentId === comment.id) }));
+  }
+  function commentDeliverable(project, text, parentId = null, deliverableId = null) {
+    const body = (text || "").trim();
+    if (!body) return { errors: { text: "Write a comment first." } };
+    const author = store.currentUser();
+    const parent = parentId && store.byId("deliverableComments", parentId);
+    const about = parent ? parent.deliverableId : deliverableId || null;
+    const mentions = taskService.mentionsIn(body).filter((id) => store.byId("users", id).role !== "FINANCE");
+    const record = store.create("deliverableComments", { projectId: project.id, deliverableId: about, parentId, userId: author.id, text: body, mentions, at: new Date().toISOString() });
+    log(project, `${deliverableName(about)}: ${parent ? "replied to a comment" : "commented"}.`, "deliverables", about || project.id);
+    const told = new Set();
+    [...mentions.map((id) => [id, "Mention", "mentioned you"]), [parent && parent.userId, "Comment", "replied to you"], [project.managerId, "Comment", "commented"]].forEach(([userId, category, verb]) => {
+      if (!userId || told.has(userId)) return;
+      told.add(userId);
+      Creadix.notify({ userId, category, text: `${author.name} ${verb} on ${about ? deliverableName(about) : "the deliverables"}, ${project.name}.`, path: `projects/${project.id}/deliverables` });
+    });
     return { record };
   }
 
@@ -208,6 +232,6 @@ Creadix.projectService = (function () {
 
   const serviceName = (code) => (catalogue.find((service) => service.code === code) || { name: "Not set" }).name;
 
-  return { get, list, milestonesFor, deliverablesFor, updatesFor, approvalsFor, timeline, save, remove, saveMilestone, setMilestone, saveDeliverable, postUpdate,
+  return { get, list, milestonesFor, deliverablesFor, updatesFor, approvalsFor, timeline, save, remove, saveMilestone, setMilestone, saveDeliverable, deliverableComments, commentDeliverable, postUpdate,
     closure, verify, close, reopen, generationMonth, missingMonthly, generate, serviceName };
 })();

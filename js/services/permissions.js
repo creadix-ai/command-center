@@ -30,12 +30,18 @@ Creadix.permissions = (function () {
     return leadsProject(project) || manages(store.byId("clients", project.clientId)) || mine(task.assigneeId)
       || store.where("taskComments", { taskId: task.id }).some((comment) => comment.mentions.includes(me().id));
   }
+  /* Someone mentioned on a deliverable can open its project, as with tasks */
+  const mentionedOn = (project) => store.where("deliverableComments", { projectId: project.id }).some((comment) => comment.mentions.includes(me().id));
   const seeProject = (project) => !is("FINANCE")
-    && (leadsProject(project) || manages(store.byId("clients", project.clientId)) || store.where("tasks", { projectId: project.id }).some(seeTask));
+    && (mentionedOn(project) || leadsProject(project) || manages(store.byId("clients", project.clientId)) || store.where("tasks", { projectId: project.id }).some(seeTask));
   const seeClient = (client) => runsEverything() || is("FINANCE") || manages(client)
     || (is("PROJECT_MANAGER") && store.where("projects", { clientId: client.id }).some(manages));
 
+  /* In Google Drive since 30 days after completion. No longer changed here. */
+  const isArchived = (task) => store.where("taskArchives", { taskId: task.id }).some((entry) => entry.archivedAt);
+
   return {
+    isArchived,
     seePage: (id) => !(HIDDEN_PAGES[me().role] || []).includes(id),
     seeBusiness: () => runsEverything() || is("PROJECT_MANAGER", "FINANCE"),
     seeOperations: () => !is("FINANCE"),
@@ -58,9 +64,9 @@ Creadix.permissions = (function () {
     addProjectFor: (client) => runsEverything() || manages(client),
     leadsProject,
     postUpdate: (project) => leadsProject(project) || store.where("tasks", { projectId: project.id }).some((task) => mine(task.assigneeId)),
-    updateTask: (task) => leadsProject(projectOf(task)) || mine(task.assigneeId),
+    updateTask: (task) => !isArchived(task) && (leadsProject(projectOf(task)) || mine(task.assigneeId)),
     /* The design lead can pass tasks between himself and his team */
-    delegateTask: (task) => !leadsProject(projectOf(task)) && myTeam().length > 0 && mine(task.assigneeId),
+    delegateTask: (task) => !isArchived(task) && !leadsProject(projectOf(task)) && myTeam().length > 0 && mine(task.assigneeId),
     verifyProject: (project) => is("FOUNDER") || manages(project),
     closeProject: runsEverything
   };

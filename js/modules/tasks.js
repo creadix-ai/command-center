@@ -117,7 +117,7 @@ Creadix.pages.tasks = (function () {
         filter("assignee", "Assigned to", [{ value: "me", label: "Me" }, can.myTeam().length > 0 && { value: "team", label: "Me and my team" },
           ...people().filter((person) => person.value !== store.currentUser().id && visible.some((task) => task.assigneeId === person.value)), { value: "none", label: "Not assigned" }].filter(Boolean)),
         filter("status", "Status", [{ value: "OPEN", label: "All open" }, ...choices("task")]),
-        filter("due", "Deadline", [{ value: "late", label: "Overdue" }, { value: "today", label: "Today" }, { value: "7", label: "Within 7 days" }, { value: "30", label: "Within 30 days" }]),
+        filter("due", "Deadline", [{ value: "late", label: "Overdue" }, { value: "today", label: "Today" }, { value: "7", label: "Within 7 days" }, { value: "14", label: "Within 14 days" }, { value: "30", label: "Within 30 days" }]),
         filter("priority", "Priority", choices("priority")),
         filter("client", "Client", unique(visible.map((task) => task.client))),
         filter("project", "Project", [...new Map(visible.map((task) => [task.projectId, task])).values()].map((task) => ({ value: task.projectId, label: `${task.client.name}: ${task.project.name}` })).sort((a, b) => a.label.localeCompare(b.label)))),
@@ -138,36 +138,7 @@ Creadix.pages.tasks = (function () {
       : ui.empty({ title: "No steps yet", text: "Split the task into smaller steps." }) });
   }
 
-  /* Names after @ are shown in bold when they match someone */
-  function commentText(comment) {
-    const names = comment.mentions.map((id) => store.byId("users", id)).filter(Boolean).flatMap(service.handles).map((name) => "@" + name.toLowerCase());
-    return h("p", { class: "comment__text" }, comment.text.split(/(@\p{L}+)/u).map((part) => names.includes(part.toLowerCase()) ? h("strong", { class: "mention" }, part) : part));
-  }
-
-  function commentBox(task, parentId, onCancel) {
-    const box = ui.field({ label: parentId ? "Reply" : "Add a comment", type: "textarea", hint: "Type @ and a first name to notify someone." });
-    const area = box.querySelector("textarea");
-    const mention = ui.field({ label: "Mention", options: [{ value: "", label: "Choose a person" }, ...store.where("users", { status: "ACTIVE" }).filter((user) => user.id !== store.currentUser().id && user.role !== "FINANCE").map((user) => ({ value: service.handles(user)[0], label: user.name }))],
-      onChange: (event) => { if (!event.target.value) return; area.value = `${area.value}${area.value && !/\s$/.test(area.value) ? " " : ""}@${event.target.value} `; event.target.value = ""; area.focus(); } });
-    const send = () => {
-      const result = service.addComment(task, area.value, parentId);
-      if (result.errors) { ui.toast(result.errors.text); return area.focus(); }
-      done(parentId ? "Reply sent" : "Comment added");
-    };
-    return h("div", { class: "comment-box" }, box, h("div", { class: "comment-box__foot" }, mention, h("div", { class: "row" }, onCancel && ui.button({ label: "Cancel", onClick: onCancel }), ui.button({ label: parentId ? "Send reply" : "Send comment", variant: "primary", onClick: send }))));
-  }
-
-  function commentsPanel(task) {
-    const comments = service.comments(task.id);
-    const head = (comment) => h("p", { class: "comment__head" }, h("strong", null, comment.user), h("span", { class: "cell-detail" }, utils.formatDateTime(new Date(comment.at))));
-    return ui.panel({ title: comments.length ? `Comments, ${comments.reduce((sum, comment) => sum + 1 + comment.replies.length, 0)}` : "Comments", body: h("div", null,
-      h("ul", { class: "comments" }, comments.map((comment) => {
-        const slot = h("div");
-        const reply = small("Reply", () => { slot.replaceChildren(commentBox(task, comment.id, () => slot.replaceChildren())); slot.querySelector("textarea").focus(); }, "Reply to " + comment.user);
-        return h("li", { class: "comment" }, head(comment), commentText(comment),
-          comment.replies.length > 0 && h("ul", { class: "comment__replies" }, comment.replies.map((entry) => h("li", null, head(entry), commentText(entry)))), reply, slot);
-      })), commentBox(task)) });
-  }
+  const commentsPanel = (task) => Creadix.commentThread({ comments: service.comments(task.id), handles: service.handles, onSend: task.archived ? null : (text, parentId) => service.addComment(task, text, parentId) });
 
   function linksPanel(task) {
     const links = service.links(task.id);
@@ -189,8 +160,9 @@ Creadix.pages.tasks = (function () {
     const task = service.get(id);
     if (!task) return [back, ui.pageHead({ title: "Task not found" }), emptyPanel({ title: "This task is not in your list", text: "It may have been removed, created in another browser, or belong to someone else." })];
     const lead = can.leadsProject(task.project);
-    const open = !task.project.closed;
-    const removeTask = () => confirmDialog({ title: "Remove this task?", text: `${task.title} disappears from every list. Use this only for tasks made by mistake.`, confirmLabel: "Remove task", onConfirm: () => { service.remove(task.id); router.go("tasks"); ui.toast("Task removed"); } });
+    const open = !task.project.closed && !task.archived;
+    const archive = task.status === "COMPLETED" && service.archiveOf(task.id);
+    const removeTask = () => confirmDialog({ title: "Remove this task?", text: `${task.title} disappears from every list. The removal stays in the project history. Use this only for tasks made by mistake.`, confirmLabel: "Remove task", onConfirm: () => { service.remove(task.id); router.go("tasks"); ui.toast("Task removed"); } });
     return [
       back,
       ui.pageHead({ title: task.title, intro: h("span", { class: "badges" }, ui.badge(labels.task[task.status]), task.overdue && ui.badge({ label: utils.formatDue(task.dueDate), tone: "danger" }), task.sample && ui.badge({ label: "Sample data" })),
@@ -198,6 +170,7 @@ Creadix.pages.tasks = (function () {
           can.updateTask(task) && ui.button({ label: "Report progress", variant: "primary", onClick: () => reportForm(task) })) }),
       h("div", { class: "grid" },
         at(8, h("div", { class: "stack stack--loose" },
+          task.archived && ui.notice(`Archived in Google Drive on ${utils.formatDateTime(new Date(archive.archivedAt))}. This task can no longer be changed.`),
           task.blockedReason && h("div", { class: "blocked-note" }, h("strong", null, "Blocked: "), task.blockedReason),
           ui.panel({ title: "Description", body: task.description ? h("p", { class: "pre" }, task.description) : h("p", { class: "muted" }, "No description yet.") }),
           checklistPanel(task), commentsPanel(task))),
@@ -205,11 +178,12 @@ Creadix.pages.tasks = (function () {
           ui.panel({ title: "Details", body: ui.details([
             ["Assigned to", task.assigneeId && task.assignee],
             ["Deadline", utils.formatDate(task.dueDate)],
+            archive && (task.archived ? ["Archive", outside(archive.fileUrl, "Open in Google Drive")] : ["Moves to archive", utils.formatDate(new Date(Date.parse(archive.completedAt) + (30 * 24 + 7) * 3600000).toISOString().slice(0, 10))]),
             ["Priority", ui.badge(labels.priority[task.priority])],
             ["Client", can.seeClient(task.client) ? h("a", { class: "text-link text-link--wrap", href: router.href("clients/" + task.client.id) }, task.client.name) : task.client.name],
             ["Project", can.seeProject(task.project) ? h("a", { class: "text-link text-link--wrap", href: router.href("projects/" + task.projectId) }, task.project.name) : task.project.name],
             ["Project Manager", (store.byId("users", task.project.managerId) || {}).name]
-          ]) }),
+          ].filter(Boolean)) }),
           linksPanel(task), historyPanel(task))))
     ];
   }

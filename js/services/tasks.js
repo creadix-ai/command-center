@@ -14,13 +14,13 @@ Creadix.taskService = (function () {
 
   /* Only the project lead can mark work as completed (brief 6.4) */
   const DEADLINES = {
-    late: (days) => days < 0, today: (days) => days === 0, 7: (days) => days >= 0 && days <= 7, 30: (days) => days >= 0 && days <= 30
+    late: (days) => days < 0, today: (days) => days === 0, 7: (days) => days >= 0 && days <= 7, 14: (days) => days >= 0 && days <= 14, 30: (days) => days >= 0 && days <= 30
   };
 
   function describe(task) {
     const project = store.byId("projects", task.projectId);
     return { ...task, project, client: store.byId("clients", project.clientId), assignee: nameOf(task.assigneeId),
-      open: projectStatus.isOpen(task), overdue: projectStatus.isOverdue(task) };
+      archived: permissions.isArchived(task), open: projectStatus.isOpen(task), overdue: projectStatus.isOverdue(task) };
   }
 
   const get = (id) => { const task = store.byId("tasks", id); return task && permissions.seeTask(task) ? describe(task) : null; };
@@ -30,7 +30,7 @@ Creadix.taskService = (function () {
     const query = text.trim().toLowerCase();
     const me = store.currentUser().id;
     const wanted = assignee === "me" ? [me] : assignee === "team" ? [me, ...permissions.myTeam().map((user) => user.id)] : null;
-    return store.all("tasks").filter(permissions.seeTask).map(describe)
+    return store.all("tasks").filter((task) => permissions.seeTask(task) && !permissions.isArchived(task)).map(describe)
       .filter((task) => !query || `${task.title} ${task.project.name} ${task.client.name}`.toLowerCase().includes(query))
       .filter((task) => !client || task.project.clientId === client)
       .filter((task) => !project || task.projectId === project)
@@ -59,6 +59,14 @@ Creadix.taskService = (function () {
     if (IN_REVIEW[status]) store.create("approvals", { taskId: task.id, stage: IN_REVIEW[status], status: "PENDING", requestedDate: utils.today() });
   }
 
+  /* Remembers when a task was completed, for the archive 30 days later */
+  const archiveOf = (taskId) => store.where("taskArchives", { taskId })[0] || null;
+  function trackCompletion(task, status) {
+    const entry = archiveOf(task.id);
+    if (entry) store.remove("taskArchives", entry.id);
+    if (status === "COMPLETED") { const project = store.byId("projects", task.projectId); store.create("taskArchives", { taskId: task.id, clientId: project.clientId, projectId: project.id, completedAt: new Date().toISOString() }); }
+  }
+
   /* New open work means the Project Manager must check the project again */
   function clearVerification(projectId) {
     const project = store.byId("projects", projectId);
@@ -79,6 +87,7 @@ Creadix.taskService = (function () {
     if (workUrl && workUrl !== task.workUrl) store.create("taskLinks", { taskId: id, label: "Submitted work", url: workUrl, userId: store.currentUser().id });
     if (status !== task.status) {
       syncApproval(task, status);
+      trackCompletion(task, status);
       if (status !== "COMPLETED") clearVerification(project.id);
     }
     const parts = [status !== task.status ? `${task.title}: ${labels.task[task.status].label} to ${labels.task[status].label}` : `${task.title}: update`];
@@ -116,7 +125,7 @@ Creadix.taskService = (function () {
   /* Hidden, not erased */
   function remove(id) {
     const task = store.byId("tasks", id);
-    log(task, `Removed task: ${task.title}.`);
+    log(task, `Removed task: ${task.title}. It was ${labels.task[task.status].label}, for ${nameOf(task.assigneeId)}, due ${utils.formatDate(task.dueDate)}.`);
     store.where("approvals", { taskId: id }).forEach((approval) => store.remove("approvals", approval.id));
     store.remove("tasks", id);
   }
@@ -179,5 +188,5 @@ Creadix.taskService = (function () {
     return { record };
   }
 
-  return { get, list, forProject, statusesFor, report, save, remove, checklist, addStep, setStep, removeStep, links, addLink, handles, comments, addComment };
+  return { archiveOf, mentionsIn, get, list, forProject, statusesFor, report, save, remove, checklist, addStep, setStep, removeStep, links, addLink, handles, comments, addComment };
 })();

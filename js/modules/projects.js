@@ -189,20 +189,29 @@ Creadix.pages.projects = (function () {
       at(12, closurePanel(project)));
   }
 
+  function archivePanel(project) {
+    const tasks = project.visibleTasks.filter(can.isArchived);
+    if (!tasks.length) return null;
+    const files = new Map(tasks.map((task) => taskService.archiveOf(task.id)).map((entry) => [entry.fileUrl, entry.fileName]));
+    return h("div", { class: "prompt" }, h("p", null, h("strong", null, `${plural(tasks.length, "completed task")} archived. `), tasks.length === 1 ? "It still counts in the progress." : "They still count in the progress."), h("div", { class: "row" }, [...files].map(([url, name]) => outside(url, "Open the archive", "Open " + name))));
+  }
+
   function tasksTab(project) {
     const lead = can.leadsProject(project);
+    const shown = project.visibleTasks.filter((task) => !can.isArchived(task));
     return h("div", null,
       h("div", { class: "tab-head" }, h("h2", null, "Tasks"), lead && !project.closed && ui.button({ label: "Add task", variant: "primary", onClick: () => taskForm(null, project.id) })),
-      project.visibleTasks.length ? ui.table({
+      archivePanel(project),
+      shown.length ? ui.table({
         caption: "Tasks", columns: ["Task", "Assigned to", "Deadline", "Priority", "Status", "Actions"],
-        rows: project.visibleTasks.map((task) => [
+        rows: shown.map((task) => [
           twoLines(h("a", { class: "text-link text-link--wrap", href: router.href("tasks/" + task.id) }, task.title), task.blockedReason || (task.workUrl && outside(task.workUrl, "Open work", "Open work for " + task.title))),
           task.assigneeId ? task.assignee : muted("Not assigned"),
           projectStatus.isOverdue(task) ? h("span", { class: "rows__late" }, utils.formatDue(task.dueDate)) : projectStatus.isOpen(task) ? utils.formatDue(task.dueDate) : utils.formatDate(task.dueDate),
           ui.badge(labels.priority[task.priority]), ui.badge(labels.task[task.status]),
           project.closed ? "" : h("div", { class: "row row--tight" }, can.updateTask(task) && small("Report", () => reportForm(task), "Report progress on " + task.title), can.delegateTask(task) && small("Assign", () => delegateForm(task), "Assign " + task.title), lead && small("Edit", () => taskForm(task), "Edit " + task.title))
         ])
-      }) : emptyPanel({ title: "No tasks yet", text: "Add the first task to start tracking progress." }));
+      }) : project.visibleTasks.length ? null : emptyPanel({ title: "No tasks yet", text: "Add the first task to start tracking progress." }));
   }
 
   function timelineTab(project) {
@@ -219,7 +228,10 @@ Creadix.pages.projects = (function () {
       h("div", { class: "tab-head" }, h("h2", null, "Deliverables"), canEdit && ui.button({ label: "Add deliverable", variant: "primary", onClick: () => deliverableForm(project) })),
       items.length ? ui.table({ caption: "Deliverables", columns: ["Deliverable", "Version", "Status", "File", "Change"],
         rows: items.map((item) => [item.title, version(item.version), ui.badge(labels.deliverable[item.status]), item.url ? outside(item.url, "Open file", "Open " + item.title) : muted("Not linked"), canEdit ? small("Edit", () => deliverableForm(project, item), "Edit " + item.title) : ""]) })
-        : emptyPanel({ title: "No deliverables yet", text: "List what the client receives, with its version and Google Drive link." }));
+        : emptyPanel({ title: "No deliverables yet", text: "List what the client receives, with its version and Google Drive link." }),
+      h("div", { class: "comments-below" }, Creadix.commentThread({ comments: service.deliverableComments(project.id), handles: taskService.handles,
+        about: items.length ? { label: "About", options: [{ value: "", label: "All deliverables" }, ...items.map((item) => ({ value: item.id, label: item.title }))] } : null,
+        onSend: (text, parentId, deliverableId) => service.commentDeliverable(project, text, parentId, deliverableId || null) })));
   }
 
   function approvalsTab(project) {
@@ -244,12 +256,7 @@ Creadix.pages.projects = (function () {
         h("ul", { class: "folders" }, h("li", null, h("strong", null, project.name.replace(/\s+/g, "_"))), projectFolders.map((folder) => h("li", { class: "folders__sub" }, folder)))) })));
   }
 
-  function historyTab(project) {
-    const entries = activity.forProject(project.id);
-    return entries.length ? ui.panel({ title: "Activity history", flush: true, body: h("ul", { class: "rows" }, entries.map((entry) =>
-      h("li", null, h("div", null, h("p", { class: "rows__title" }, entry.action), h("p", { class: "rows__detail" }, `${entry.user}, ${utils.formatDateTime(new Date(entry.at))}`))))) })
-      : emptyPanel({ title: "No activity yet", text: "Every change to this project and its tasks is recorded here." });
-  }
+  const historyTab = (project) => Creadix.historyPanel(activity.forProject(project.id), { empty: { title: "No activity yet", text: "Every change to this project and its tasks is recorded here, also what is removed." } });
 
   const TABS = [["overview", "Overview", overviewTab], ["tasks", "Tasks", tasksTab], ["timeline", "Timeline", timelineTab], ["deliverables", "Deliverables", deliverablesTab],
     ["approvals", "Approvals", approvalsTab], ["files", "Files", filesTab], ["history", "History", historyTab]];
@@ -259,7 +266,7 @@ Creadix.pages.projects = (function () {
     const project = service.get(id);
     if (!project) return [back, ui.pageHead({ title: "Project not found" }), emptyPanel({ title: "This project is not in the list", text: "It may have been removed, created in another browser, or belong to someone else." })];
     const [key, , view] = TABS.find(([name]) => name === tab) || TABS[0];
-    const removeProject = () => confirmDialog({ title: "Remove this project?", text: `${project.name} and its ${plural(project.tasks.length, "task")} disappear from every list. Use this only for projects made by mistake.`, confirmLabel: "Remove project",
+    const removeProject = () => confirmDialog({ title: "Remove this project?", text: `${project.name} and its ${plural(project.tasks.length, "task")} disappear from every list. The removal stays in the client's history. Use this only for projects made by mistake.`, confirmLabel: "Remove project",
       onConfirm: () => { service.remove(project.id); router.go("projects"); ui.toast("Project removed"); } });
     return [
       back,

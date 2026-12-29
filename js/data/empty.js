@@ -21,3 +21,5 @@ Creadix.data.billingDetails = [];
 Creadix.data.invoiceReports = [];
 Creadix.data.invoices = [];
 Creadix.data.invoiceSettings = [];
+Creadix.data.deliverableComments = [];
+Creadix.data.taskArchives = [];

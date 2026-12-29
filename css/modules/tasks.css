@@ -42,3 +42,6 @@
 .mention { color: var(--brand-primary); }
 .comment-box { display: grid; gap: var(--s3); }
 .comment-box__foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s3); }
+.comment__topic { color: var(--ink-muted); font-weight: 600; }
+.comments-below { margin-top: var(--s5); }
+.history__filter { font-size: var(--text-sm); font-weight: 400; }

@@ -234,7 +234,7 @@ Creadix.pages.clients = (function () {
   }
 
   function tasksTab(client) {
-    const { tasks } = service.work(client.id);
+    const tasks = service.work(client.id).tasks.filter((task) => !can.isArchived(task));
     return h("div", null, sampleNote(tasks), tasks.length ? ui.table({
       caption: "Tasks", columns: ["Task", "Project", "Assignee", "Deadline", "Status"],
       rows: tasks.map((task) => [twoLines(h("a", { class: "text-link text-link--wrap", href: router.href("tasks/" + task.id) }, task.title), task.sample && "Sample"), task.project, task.assignee, task.status === "COMPLETED" ? utils.formatDate(task.dueDate) : utils.formatDue(task.dueDate), ui.badge(labels.task[task.status])])
@@ -278,13 +278,15 @@ Creadix.pages.clients = (function () {
         h("ul", { class: "folders" }, h("li", null, h("strong", null, root)), folders.map((folder) => h("li", { class: "folders__sub" }, folder)))) })));
   }
 
+  const historyTab = (client) => Creadix.historyPanel(activity.forClient(client.id), { empty: { title: "No changes yet", text: "Every change to this client and its projects is recorded here, also what is removed." } });
+
   const TABS = [
     ["overview", "Overview", overviewTab], ["projects", "Projects", projectsTab], ["tasks", "Tasks", tasksTab], ["contracts", "Contracts", contractsTab],
-    ["meetings", "Meetings", meetingsTab], ["reports", "Reports", reportsTab], ["drive", "Google Drive", driveTab]
+    ["meetings", "Meetings", meetingsTab], ["reports", "Reports", reportsTab], ["drive", "Google Drive", driveTab], ["history", "History", historyTab]
   ];
 
   /* Finance works with contracts and payments only */
-  const tabsFor = () => can.seeOperations() ? TABS : TABS.filter(([name]) => ["overview", "contracts"].includes(name));
+  const tabsFor = () => can.seeOperations() ? TABS : TABS.filter(([name]) => ["overview", "contracts", "history"].includes(name));
 
   function clientPage(id, tab) {
     const back = h("a", { class: "back-link", href: router.href("clients") }, "All clients");
