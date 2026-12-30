@@ -26,12 +26,15 @@ Creadix.taskService = (function () {
   const get = (id) => { const task = store.byId("tasks", id); return task && permissions.seeTask(task) ? describe(task) : null; };
 
   /* assignee "me" also covers people whose work I direct when set to "team" */
+  /* The calendar's own title, on the first line of a content task's description */
+  const contentOf = (task) => ((task.description || "").match(/^Content: (.*)/) || ["", ""])[1];
+
   function list({ text = "", client = "", project = "", assignee = "", priority = "", status = "", due = "" } = {}) {
     const query = text.trim().toLowerCase();
     const me = store.currentUser().id;
     const wanted = assignee === "me" ? [me] : assignee === "team" ? [me, ...permissions.myTeam().map((user) => user.id)] : null;
     return store.all("tasks").filter((task) => permissions.seeTask(task) && !permissions.isArchived(task)).map(describe)
-      .filter((task) => !query || `${task.title} ${task.project.name} ${task.client.name}`.toLowerCase().includes(query))
+      .filter((task) => !query || `${task.title} ${contentOf(task)} ${task.project.name} ${task.client.name}`.toLowerCase().includes(query))
       .filter((task) => !client || task.project.clientId === client)
       .filter((task) => !project || task.projectId === project)
       .filter((task) => !assignee || (wanted ? wanted.includes(task.assigneeId) : assignee === "none" ? !task.assigneeId : task.assigneeId === assignee))

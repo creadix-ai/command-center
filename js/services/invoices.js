@@ -4,6 +4,7 @@
 Creadix.invoiceService = (function () {
   const { store, utils, activity, permissions: can } = Creadix;
   const FIRST_MONTH = "2027-01"; // invoicing in the dashboard starts here
+  const REPORT_DAYS = [20, 22]; // Project Managers submit between these days, but can always do it earlier or later
   const has = (errors) => Object.keys(errors).length > 0;
   const nameOf = (id) => (store.byId("users", id) || { name: "" }).name;
 
@@ -45,12 +46,12 @@ Creadix.invoiceService = (function () {
     const report = store.where("invoiceReports", { contractId: contract.id }).find((entry) => monthOf(entry.periodEnd) === month) || null;
     const billing = billingFor(client.id) || {};
     const item = { client, contract, month, ...period, report, company: billing.company || "", address: billing.address || "", services: servicesText(client.id),
-      manager: store.byId("users", client.managerId), opened: utils.today() >= firstDay(month) };
+      manager: store.byId("users", client.managerId), reportDue: utils.addDays(firstDay(month), REPORT_DAYS[1] - 1) };
     /* What was looked at when authorizing. Any change asks for a new authorization. */
     item.basis = JSON.stringify([item.start, item.end, item.amount, item.company, item.address, item.services]);
     item.state = !report ? "WAITING_REPORT" : report.status === "AUTHORIZED" && report.basis !== item.basis ? "CHANGED" : report.status;
     item.reason = {
-      WAITING_REPORT: item.opened ? "Waiting for the report" : `Opens on ${utils.formatDate(firstDay(month))}`,
+      WAITING_REPORT: "Waiting for the report",
       SUBMITTED: "Waiting for authorization",
       SENT_BACK: "Report sent back to the Project Manager",
       CHANGED: "Price or details changed. Authorize again"
@@ -62,6 +63,19 @@ Creadix.invoiceService = (function () {
     .flatMap((client) => store.where("contracts", { clientId: client.id }).map((contract) => ({ client, contract, period: periodFor(contract, month) })))
     .filter((entry) => entry.period).map(({ client, contract, period }) => describe(client, contract, month, period))
     .sort((a, b) => a.client.name.localeCompare(b.client.name));
+  /* Clients paid every 3 months also report in the months without an invoice. These
+     reports are kept and never authorized: the invoice needs the report of its own month. */
+  const reportOnly = (month) => store.all("clients").filter((client) => can.seeClient(client) && client.status !== "ONBOARDING")
+    .flatMap((client) => store.where("contracts", { clientId: client.id })
+      .filter((contract) => contract.billing === "QUARTERLY" && contract.monthlyRetainer && !contract.projectValue && !periodFor(contract, month)
+        && (!contract.startDate || monthOf(contract.startDate) <= month) && (!contract.endDate || monthOf(contract.endDate) >= month))
+      .map((contract) => {
+        const invoicedIn = [1, 2].map((ahead) => fromCount(count(month) + ahead)).find((later) => periodFor(contract, later)) || null;
+        const item = describe(client, contract, month, { start: firstDay(month), end: lastDay(month), amount: 0 });
+        return { ...item, reportOnly: true, invoicedIn, reason: item.state === "SUBMITTED" ? "Kept with this client" : item.reason };
+      }));
+  /* Everything to report on for one month */
+  const reports = (month) => [...items(month), ...reportOnly(month)].sort((a, b) => a.client.name.localeCompare(b.client.name));
   const itemOf = (report) => { const client = store.byId("clients", report.clientId); return items(monthOf(report.periodEnd)).find((item) => client && item.report && item.report.id === report.id) || null; };
 
   /* Clients with the same billing company go on one invoice, as they do today */
@@ -82,6 +96,8 @@ Creadix.invoiceService = (function () {
   /* Everything not invoiced yet, so an older month is never forgotten */
   const openMonths = () => months().filter((month) => firstDay(month) <= utils.today());
   const openBills = () => openMonths().flatMap(bills).sort((a, b) => Number(b.ready) - Number(a.ready) || a.month.localeCompare(b.month));
+  /* Where a Project Manager starts: the oldest month with a report still to send */
+  const oldestMissingReport = () => openMonths().find((month) => reports(month).some((item) => ["WAITING_REPORT", "SENT_BACK"].includes(item.state))) || thisMonth();
   const oldestOpenMonth = () => openMonths().find((month) => items(month).some((item) => item.state !== "INVOICED")) || thisMonth();
 
   /* ---- Steps ---- */
@@ -91,15 +107,15 @@ Creadix.invoiceService = (function () {
   const label = (month) => utils.formatMonth(firstDay(month));
 
   function submit(clientId, contractId, month, { reportUrl, note }) {
-    const item = items(month).find((entry) => entry.contract.id === contractId && entry.client.id === clientId);
-    if (!item) return { errors: { reportUrl: "This contract has nothing to invoice for that month." } };
+    const item = reports(month).find((entry) => entry.contract.id === contractId && entry.client.id === clientId);
+    if (!item) return { errors: { reportUrl: "This contract has nothing to report for that month." } };
     if (item.state === "INVOICED") return { errors: { reportUrl: "This month is already invoiced." } };
-    if (!item.opened) return { errors: { reportUrl: `Reports for ${label(month)} open on ${utils.formatDate(firstDay(month))}.` } };
     if (!/^https:\/\/\S+$/.test(reportUrl || "")) return { errors: { reportUrl: "Paste a link that starts with https://" } };
     const values = { clientId, contractId, periodStart: item.start, periodEnd: item.end, reportUrl, note: note || null, status: "SUBMITTED",
       submittedById: store.currentUser().id, submittedAt: new Date().toISOString(), basis: null, amount: null, decidedById: null, decidedAt: null, reason: null };
     const record = item.report ? store.update("invoiceReports", item.report.id, values) : store.create("invoiceReports", values);
-    log(clientId, record.id, `Submitted the ${label(month)} report for invoicing.`);
+    log(clientId, record.id, `Submitted the ${label(month)} report${item.reportOnly ? "" : " for invoicing"}.`);
+    if (item.reportOnly) { tell(approvers(), `${item.client.name}'s ${label(month)} report was submitted. No invoice this month.`); return { record }; }
     if (!item.company) tell(store.where("users", { role: "FINANCE", status: "ACTIVE" }), `Add the billing company for ${item.client.name}. The invoice needs it.`);
     tell(approvers(), `${item.client.name}'s ${label(month)} report is ready for you to authorize.`);
     return { record };
@@ -148,6 +164,7 @@ Creadix.invoiceService = (function () {
   function issue(month, key, total) {
     const bill = bills(month).find((entry) => entry.key === key);
     if (!bill) return { errors: { invoice: "This invoice was already created." } };
+    if (firstDay(month) > utils.today()) return { errors: { invoice: `Invoices for ${label(month)} can be created from ${utils.formatDate(firstDay(month))}.` } };
     if (!bill.ready) return { errors: { invoice: bill.blockers[0] + "." } };
     if (bill.total !== total) return { errors: { invoice: "The total has just changed. Check it again." } };
     const values = draft(bill);
@@ -221,5 +238,5 @@ Creadix.invoiceService = (function () {
   const list = () => store.all("invoices").map(withStatus).sort((a, b) => b.year - a.year || b.sequence - a.sequence);
   const get = (id) => { const invoice = store.byId("invoices", id); return invoice ? withStatus(invoice) : null; };
 
-  return { months, thisMonth, label, items, bills, openBills, oldestOpenMonth, draft, submit, authorize, sendBack, issue, markPaid, cancel, billingFor, servicesText, saveBilling, settings, settingsComplete, saveSettings, list, get, nameOf };
+  return { months, thisMonth, label, items, reports, oldestMissingReport, REPORT_DAYS, bills, openBills, oldestOpenMonth, draft, submit, authorize, sendBack, issue, markPaid, cancel, billingFor, servicesText, saveBilling, settings, settingsComplete, saveSettings, list, get, nameOf };
 })();

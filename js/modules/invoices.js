@@ -18,7 +18,7 @@ Creadix.pages.invoices = (function () {
   function reportForm(item) {
     formDialog({
       title: `Report for ${item.client.name}`, submitLabel: "Submit report",
-      intro: `${period(item)}. After you submit, it goes to authorization. The invoice can be created after that.`,
+      intro: item.reportOnly ? `${period(item)}. There is no invoice this month, so this report is kept with the client.` : `${period(item)}. After you submit, it goes to authorization. The invoice can be created after that.`,
       values: item.report || {},
       fields: [
         { name: "reportUrl", label: "Report link in Google Drive", type: "url", required: true, wide: true, placeholder: "https://drive.google.com/" },
@@ -131,19 +131,21 @@ Creadix.pages.invoices = (function () {
   function reportRow(item) {
     const { report, client } = item;
     const actions = [
-      can.submitReport(client) && item.state !== "INVOICED" && item.opened && (["WAITING_REPORT", "SENT_BACK"].includes(item.state) || (item.state === "SUBMITTED" && !can.authorizeInvoice())) && small(report ? "Change report" : "Submit report", () => reportForm(item), `${report ? "Change" : "Submit"} report for ${client.name}`),
-      can.authorizeInvoice() && ["SUBMITTED", "CHANGED"].includes(item.state) && ui.button({ label: "Review", variant: "primary", class: "btn btn--primary btn--small", onClick: () => authorize(item), "aria-label": `Review ${client.name}` }),
+      can.submitReport(client) && item.state !== "INVOICED" && (["WAITING_REPORT", "SENT_BACK"].includes(item.state) || (item.state === "SUBMITTED" && !can.authorizeInvoice())) && small(report ? "Change report" : "Submit report", () => reportForm(item), `${report ? "Change" : "Submit"} report for ${client.name}`),
+      can.authorizeInvoice() && item.reportOnly && item.state === "SUBMITTED" && small("Send back", () => sendBackForm(item), `Send back ${client.name}`),
+      can.authorizeInvoice() && !item.reportOnly && ["SUBMITTED", "CHANGED"].includes(item.state) && ui.button({ label: "Review", variant: "primary", class: "btn btn--primary btn--small", onClick: () => authorize(item), "aria-label": `Review ${client.name}` }),
       can.authorizeInvoice() && item.state === "AUTHORIZED" && small("Send back", () => sendBackForm(item), `Send back ${client.name}`),
-      item.state !== "INVOICED" && can.editBillTo() && small("Billing company", () => billingForm(item), `Billing company for ${client.name}`),
-      item.state !== "INVOICED" && can.submitReport(client) && small("Services", () => billingForm(item), `Services for ${client.name}`)
+      item.state !== "INVOICED" && !item.reportOnly && can.editBillTo() && small("Billing company", () => billingForm(item), `Billing company for ${client.name}`),
+      item.state !== "INVOICED" && !item.reportOnly && can.submitReport(client) && small("Services", () => billingForm(item), `Services for ${client.name}`)
     ].filter(Boolean);
-    const detail = item.state === "SENT_BACK" ? report.reason : item.state === "AUTHORIZED" ? `By ${service.nameOf(report.decidedById)}, ${utils.formatDate(report.decidedAt.slice(0, 10))}` : item.state === "INVOICED" ? report.invoiceNumber : item.reason;
+    const late = utils.today() > item.reportDue;
+    const detail = item.state === "WAITING_REPORT" ? h("span", { class: late ? "text-warning" : "" }, `${late ? "Was due" : "Due"} ${service.REPORT_DAYS[0]} to ${utils.formatDate(item.reportDue)}`) : item.state === "SENT_BACK" ? report.reason : item.state === "AUTHORIZED" ? `By ${service.nameOf(report.decidedById)}, ${utils.formatDate(report.decidedAt.slice(0, 10))}` : item.state === "INVOICED" ? report.invoiceNumber : item.reason;
     return [
-      twoLines(client.name, item.company || h("span", { class: "text-warning" }, "Billing company missing")),
+      twoLines(client.name, item.reportOnly ? "Paid every 3 months" : item.company || h("span", { class: "text-warning" }, "Billing company missing")),
       item.manager ? item.manager.name : muted("Not assigned"),
-      twoLines(utils.formatRupiah(item.amount), period(item)),
+      item.reportOnly ? twoLines("No invoice this month", item.invoicedIn ? `Invoiced in ${utils.formatMonth(item.invoicedIn + "-01")}` : period(item)) : twoLines(utils.formatRupiah(item.amount), period(item)),
       report ? outside(report.reportUrl, "Open report", `Open ${client.name}'s report`) : muted("None"),
-      twoLines(ui.badge(labels.invoiceReport[item.state]), detail),
+      twoLines(ui.badge(item.reportOnly && item.state === "SUBMITTED" ? { label: "Received", tone: "success" } : labels.invoiceReport[item.state]), detail),
       actions.length ? h("div", { class: "row" }, actions) : ""
     ];
   }
@@ -169,16 +171,16 @@ Creadix.pages.invoices = (function () {
 
   function invoicesPage() {
     const months = service.months();
-    if (!months.includes(month)) month = service.oldestOpenMonth();
-    const items = service.items(month);
+    if (!months.includes(month)) month = can.seeInvoices() ? service.oldestOpenMonth() : service.oldestMissingReport();
+    const items = service.reports(month);
     const bills = can.seeInvoices() ? service.openBills() : [];
     const invoices = can.seeInvoices() ? service.list() : [];
     const section = (title, note, ...body) => h("section", { class: "invoice-section" }, h("h2", null, title), note && h("p", { class: "invoice-section__note" }, note), body);
-    const reports = section("Reports", "One report for each client and period. Prices come from the contract.", items.length
+    const reports = section("Reports", `Project Managers submit one report for each client between the ${service.REPORT_DAYS[0]}th and ${service.REPORT_DAYS[1]}nd of the month. Submit report is always open.`, items.length
       ? ui.table({ caption: "Reports for " + service.label(month), className: "invoice-reports", columns: ["Client", "Project Manager", "Price", "Report", "Status", "Actions"], rows: items.map(reportRow) })
-      : emptyPanel({ title: "Nothing to invoice this month", text: "Clients paid every 3 months appear in the last month of the 3." }));
+      : emptyPanel({ title: "No reports this month", text: "Clients appear here once they have an active contract." }));
     const ready = can.seeInvoices() && section("Ready to invoice", can.issueInvoice() ? "Green means the reports are authorized and you can create the invoice. Red means something is still missing." : "Finance creates the invoice once it is green.", bills.length
-      ? h("div", { class: "bills" }, bills.map(billCard)) : emptyPanel({ title: "No invoices waiting", text: utils.today() < "2027-01-01" ? "The first reports, for January 2027, open on 1 Jan 2027." : "Everything so far has been invoiced." }));
+      ? h("div", { class: "bills" }, bills.map(billCard)) : emptyPanel({ title: "No invoices waiting", text: utils.today() < "2027-01-01" ? "Invoices for January 2027 appear here from 1 Jan 2027." : "Everything so far has been invoiced." }));
     const issued = can.seeInvoices() && section("Invoices", null, invoices.length
       ? ui.table({ caption: "Invoices", className: "invoice-list", columns: ["Number", "Bill to", "Total", "Status", "Actions"], rows: invoices.map(invoiceRow) })
       : emptyPanel({ title: "No invoices yet", text: "Created invoices are listed here with their number, due date and PDF." }));

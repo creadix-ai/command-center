@@ -11,11 +11,30 @@ Creadix.calendarService = (function () {
     const due = utils.addDays(date, -lead), tomorrow = utils.addDays(utils.today(), 1);
     return due >= tomorrow ? due : tomorrow < date ? tomorrow : date;
   }
+  /* Short names for the designers: "KV Reels 4 Jan 2027", with the posting date. The
+     calendar's own title goes into the description. Decided on 30 Dec 2026 */
+  const KINDS = [[/\b(reels?|videos?)\b/i, "Reels"], [/\bcarr?ousels?\b/i, "Carousel"], [/\b(story|stories)\b/i, "Story"], [/\b(feeds?|images?|single|photos?|foto|gambar|posts?|static)\b/i, "Image"]];
+  function taskName({ date, title }) {
+    const [output, ...rest] = title.split(":");
+    const known = KINDS.find(([pattern]) => pattern.test(output));
+    const kind = known ? known[1] : rest.length && output.length <= 30 ? output.replace(/^KV\b\s*/i, "").trim() : "";
+    return ["KV", kind, utils.formatDate(date)].filter(Boolean).join(" ");
+  }
+  /* Two posts of the same kind on one day become "(2)", "(3)" */
+  function freeName(projectId, entry, taskId = null) {
+    const name = taskName(entry), used = store.where("tasks", { projectId }).filter((task) => task.id !== taskId).map((task) => task.title);
+    let free = name;
+    for (let number = 2; used.includes(free); number += 1) free = `${name} (${number})`;
+    return free;
+  }
+  /* A name that a person typed is never replaced */
+  const isAutomatic = (task, item) => task.title === item.title || task.title.replace(/ \(\d+\)$/, "") === taskName(item);
+
   /* The first lines of the description follow the calendar, the rest stays as it was written */
-  function describe(date, due, text) {
+  function describe({ date, title }, due, text) {
     const start = utils.addDays(date, -START);
-    const rest = (text || "").replace(/^(?:(?:Posting date|Content date|Start design): [^\n]*(?:\n|$))+/, "");
-    return [`Posting date: ${utils.formatDate(date)}`, start >= utils.today() && start < due && `Start design: ${utils.formatDate(start)}`, rest].filter(Boolean).join("\n");
+    const rest = (text || "").replace(/^(?:(?:Content|Posting date|Content date|Start design): [^\n]*(?:\n|$))+/, "");
+    return [`Content: ${title}`, `Posting date: ${utils.formatDate(date)}`, start >= utils.today() && start < due && `Start design: ${utils.formatDate(start)}`, rest].filter(Boolean).join("\n");
   }
   const same = (text) => (text || "").trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -58,11 +77,13 @@ Creadix.calendarService = (function () {
         addLinks(row.item.taskId, row);
         count.changed += 1;
         if (row.state === "LINKS") return;
-        store.update("tasks", row.item.taskId, row.state === "MOVED" ? { dueDate, description: describe(row.date, dueDate, store.byId("tasks", row.item.taskId).description) } : { title: row.title, description: describe(row.date, store.byId("tasks", row.item.taskId).dueDate, row.description) });
+        const task = store.byId("tasks", row.item.taskId), moved = row.state === "MOVED";
+        store.update("tasks", task.id, { ...(moved ? { dueDate } : {}), ...(isAutomatic(task, row.item) ? { title: freeName(project.id, row, task.id) } : {}),
+          description: describe(row, moved ? dueDate : task.dueDate, moved ? task.description : row.description) });
         store.update("calendarItems", row.item.id, { date: row.date, title: row.title });
         return;
       }
-      const task = store.create("tasks", { projectId: project.id, title: row.title, description: describe(row.date, dueDate, row.description), assigneeId, dueDate, priority: "MEDIUM", status: "TO_DO" });
+      const task = store.create("tasks", { projectId: project.id, title: freeName(project.id, row), description: describe(row, dueDate, row.description), assigneeId, dueDate, priority: "MEDIUM", status: "TO_DO" });
       addLinks(task.id, row);
       if (row.item) store.update("calendarItems", row.item.id, { taskId: task.id, date: row.date, title: row.title });
       else store.create("calendarItems", { projectId: project.id, taskId: task.id, date: row.date, title: row.title });
@@ -77,5 +98,12 @@ Creadix.calendarService = (function () {
     return { count, summary };
   }
 
-  return { compare, importRows, designDue, LEADS };
+  /* Tasks added before 30 Dec 2026 still carry the calendar's title. Run once by the server. */
+  function renameOld() {
+    const old = store.all("calendarItems").map((item) => ({ item, task: store.byId("tasks", item.taskId) })).filter(({ item, task }) => task && task.title === item.title);
+    old.forEach(({ item, task }) => store.update("tasks", task.id, { title: freeName(task.projectId, item, task.id), description: describe(item, task.dueDate, task.description) }));
+    return old.length;
+  }
+
+  return { compare, importRows, designDue, taskName, renameOld, LEADS };
 })();
